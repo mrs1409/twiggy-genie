@@ -1,5 +1,6 @@
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { attachDatabasePool } from "@vercel/functions";
 import { Pool } from "pg";
 import * as schema from "./schema";
 
@@ -13,6 +14,8 @@ export function connect(url: string | undefined) {
   // "require", stated explicitly because pg plans to weaken that default.
   parsed.searchParams.set("sslmode", "verify-full");
   const pool = new Pool({ connectionString: parsed.toString(), max: 5 });
+  // On Vercel, closes idle connections before a function is paused. Does nothing elsewhere.
+  attachDatabasePool(pool);
   return { db: drizzle(pool, { schema }) as Db, close: () => pool.end() };
 }
 

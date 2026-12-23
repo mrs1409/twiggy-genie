@@ -7,7 +7,9 @@ import { DIETS } from "./food-rules";
 const allergenList = z
   .array(z.string().max(40))
   .max(20)
-  .describe("Allergens the user mentioned in this request, e.g. ['peanut']");
+  .describe(
+    "Allergens the user mentioned for this order, e.g. ['peanut']. Remembered until the order is placed. Allergens in the profile always apply and need not be repeated.",
+  );
 
 const maxTotal = z
   .number()
@@ -21,6 +23,26 @@ export const profileInput = z.strictObject({
   allergens: z.array(z.string().max(40)).max(20).default([]),
   city: z.string().min(1).max(60),
   budget: z.number().int().positive().nullish(),
+});
+
+const email = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
+const address = z.string().trim().min(1).max(200);
+
+export const signUpInput = profileInput.extend({
+  email,
+  password: z.string().min(8).max(200),
+  address: address.optional(),
+});
+
+export const loginInput = z.strictObject({ email, password: z.string().max(200) });
+
+// Every field is optional: only what is sent changes.
+export const profileChanges = z.strictObject({
+  diet: z.enum(DIETS).optional(),
+  allergens: z.array(z.string().max(40)).max(20).optional(),
+  city: z.string().min(1).max(60).optional(),
+  address: address.optional(),
+  budget: z.number().int().positive().nullable().optional(),
 });
 
 export const searchInput = z.strictObject({
@@ -37,11 +59,19 @@ export const searchInput = z.strictObject({
   limit: z.number().int().min(1).max(20).default(10).describe("How many restaurants to return"),
 });
 
+export const menuInput = z.strictObject({
+  restaurant_id: z.string().max(20).describe("For example R001"),
+});
+
+export const orderInput = z.strictObject({
+  order_id: z.string().max(40).describe("For example ORD-1A2B3C4D5E6F"),
+});
+
 export const MAX_QUANTITY = 50;
 
 export const addToCartInput = z
   .strictObject({
-    dish_id: z.string().max(20),
+    dish_id: z.string().max(20).describe("For example D0001"),
     quantity: z.number().int().min(0).max(MAX_QUANTITY).default(1),
     mode: z
       .enum(["add", "set"])
@@ -65,10 +95,13 @@ export const previewInput = z.strictObject({
 });
 
 export const placeOrderInput = z.strictObject({
-  confirmation_id: z.string().min(1).max(100),
+  confirmation_id: z.string().min(1).max(100).describe("From preview_order, or from a second_confirmation_required result"),
 });
 
 export type SearchInput = z.input<typeof searchInput>;
 export type AddToCartInput = z.input<typeof addToCartInput>;
 export type PreviewInput = z.input<typeof previewInput>;
 export type ProfileInput = z.input<typeof profileInput>;
+export type SignUpInput = z.input<typeof signUpInput>;
+export type LoginInput = z.input<typeof loginInput>;
+export type ProfileChanges = z.input<typeof profileChanges>;

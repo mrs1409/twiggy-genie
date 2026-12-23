@@ -5,32 +5,53 @@ import type { Ctx } from "@/domain/context";
 import { DomainError } from "@/domain/errors";
 import { userFromToken } from "@/domain/users";
 
-type Args<P> = { ctx: Ctx; user: User; request: Request; params: P };
+type PublicArgs<P> = { ctx: Ctx; request: Request; params: P };
+type Args<P> = PublicArgs<P> & { user: User };
 
-const errorResponse = (status: number, code: string, message: string) =>
-  Response.json({ error: { code, message } }, { status });
+export const makeCtx = (): Ctx => ({ db: getDb(), now: new Date() });
 
-// Wraps a route: finds the user from the bearer token, sets the clock, and turns
-// errors into JSON. Routes hold no business rules.
-export function route<P = object>(run: (args: Args<P>) => Promise<unknown>) {
+export function bearerToken(request: Request): string | null {
+  return request.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1] ?? null;
+}
+
+export async function authenticate(ctx: Ctx, request: Request): Promise<User> {
+  const token = bearerToken(request);
+  const user = token ? await userFromToken(ctx, token) : null;
+  if (!user) throw new DomainError("UNAUTHORIZED", "Send a valid token: Authorization: Bearer <token>");
+  return user;
+}
+
+const errorJson = (status: number, code: string, message: string, headers?: HeadersInit) =>
+  Response.json({ error: { code, message } }, { status, headers });
+
+export function errorResponse(error: unknown): Response {
+  if (error instanceof DomainError) {
+    const headers = error.code === "UNAUTHORIZED" ? { "WWW-Authenticate": "Bearer" } : undefined;
+    return errorJson(error.status, error.code, error.message, headers);
+  }
+  if (error instanceof ZodError) {
+    const message = error.issues.map((i) => [i.path.join("."), i.message].filter(Boolean).join(": ")).join("; ");
+    return errorJson(400, "INVALID_INPUT", message);
+  }
+  // Details go to the server log only.
+  console.error(error);
+  return errorJson(500, "INTERNAL", "Something went wrong.");
+}
+
+// Wraps a route: sets the clock and turns errors into JSON. Routes hold no business rules.
+export function publicRoute<P = object>(run: (args: PublicArgs<P>) => Promise<unknown>) {
   return async (request: Request, context: { params: Promise<P> }): Promise<Response> => {
     try {
-      const ctx: Ctx = { db: getDb(), now: new Date() };
-      const token = request.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
-      const user = token ? await userFromToken(ctx, token) : null;
-      if (!user) throw new DomainError("UNAUTHORIZED", "Send a valid token: Authorization: Bearer <token>");
-      return Response.json(await run({ ctx, user, request, params: await context.params }));
+      return Response.json(await run({ ctx: makeCtx(), request, params: await context.params }));
     } catch (error) {
-      if (error instanceof DomainError) return errorResponse(error.status, error.code, error.message);
-      if (error instanceof ZodError) {
-        const message = error.issues.map((i) => [i.path.join("."), i.message].filter(Boolean).join(": ")).join("; ");
-        return errorResponse(400, "INVALID_INPUT", message);
-      }
-      // Details go to the server log only.
-      console.error(error);
-      return errorResponse(500, "INTERNAL", "Something went wrong.");
+      return errorResponse(error);
     }
   };
+}
+
+// The same, for routes that need to know who is calling.
+export function route<P = object>(run: (args: Args<P>) => Promise<unknown>) {
+  return publicRoute<P>(async (args) => run({ ...args, user: await authenticate(args.ctx, args.request) }));
 }
 
 // The body as JSON. The domain functions check its shape.
