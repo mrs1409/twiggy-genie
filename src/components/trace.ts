@@ -2,6 +2,12 @@ import type { DynamicToolUIPart } from "ai";
 import type { Cart, Menu, Order, Placed, Preview, SearchResult } from "./types";
 
 type Failure = { isError: true; content: { text: string }[] };
+// These messages are written for the model, so people get shorter ones.
+const FOR_PEOPLE: Record<string, string> = {
+  ORDER_NOT_CONFIRMED: "stopped, because you have not confirmed yet",
+  CHOICE_NEEDED: "stopped, because you should choose first",
+};
+
 export type TraceLine = { status: "running" | "done" | "refused"; text: string };
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -14,9 +20,7 @@ export function describeToolCall(part: DynamicToolUIPart): TraceLine {
   const output = part.output as Failure | object;
   if ("isError" in output) {
     const [code, ...message] = output.content[0].text.split(": ");
-    // The gate's message is written for the model, so people get a shorter one.
-    const why = code === "ORDER_NOT_CONFIRMED" ? "stopped, because you have not confirmed yet" : message.join(": ");
-    return { status: "refused", text: `${doing}: ${why}` };
+    return { status: "refused", text: `${doing}: ${FOR_PEOPLE[code] ?? message.join(": ")}` };
   }
   return { status: "done", text: `${doing}: ${describeOutput(part.toolName, output)}` };
 }
@@ -27,8 +31,9 @@ function describeInput(tool: string, input: Record<string, any>): string {
       const filters = [
         input.query && `“${input.query}”`,
         input.cuisine,
-        input.veg_only && "veg only",
+        input.diet ? `${input.diet} only` : input.veg_only && "veg only",
         input.max_price && `up to ₹${input.max_price}`,
+        input.max_total && `at most ₹${input.max_total} in total`,
         input.min_rating && `rated ${input.min_rating}+`,
         input.max_eta_minutes && `within ${input.max_eta_minutes} min`,
         input.min_spice && `spice ${input.min_spice}+`,
@@ -40,7 +45,7 @@ function describeInput(tool: string, input: Record<string, any>): string {
     case "get_menu":
       return "Read the menu";
     case "add_to_cart":
-      if (input.mode !== "set") return "Added to the cart";
+      if (input.mode !== "set") return "Adding to the cart";
       return input.quantity === 0 ? "Removed a dish" : `Set the quantity to ${input.quantity ?? 1}`;
     case "view_cart":
       return "Looked at the cart";
