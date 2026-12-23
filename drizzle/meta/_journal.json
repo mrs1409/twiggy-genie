@@ -15,6 +15,13 @@
       "when": 1798015008647,
       "tag": "0001_genie_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798023729783,
+      "tag": "0002_stated_diet",
+      "breakpoints": true
     }
   ]
 }

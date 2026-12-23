@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it, test } from "vitest";
 import type { Db } from "@/db/client";
 import { dishes, users } from "@/db/schema";
 import { addToCart, clearCart, viewCart } from "@/domain/cart";
+import { searchRestaurants } from "@/domain/catalog";
+import { placeOrder, previewOrder } from "@/domain/orders";
 import { expectRefusal, findDish, LUNCH, makeUser, testDb } from "./helpers";
 
 let db: Db;
@@ -216,5 +218,67 @@ describe("dishes that share a name", () => {
   it("does not mention a twin the user cannot have", async () => {
     expect(await noteWhen({ price: 240, allergens: ["peanut"] }, { allergens: ["peanut"] })).toBeNull();
     expect(await noteWhen({ price: 240, vegType: "nonveg" }, { diet: "veg" })).toBeNull();
+  });
+});
+
+describe("a diet stated for this order", () => {
+  const dietOf = async (user: Awaited<ReturnType<typeof makeUser>>) => (await viewCart(at(), user)).stated_diet;
+
+  it("is saved by search, and then blocks add_to_cart and later searches", async () => {
+    const user = await makeUser(at(), { diet: "nonveg" });
+    await searchRestaurants(at(), user, { query: "dosa", diet: "veg" });
+    expect(await dietOf(user)).toBe("veg");
+    const chicken = await findDish(db, { vegType: "nonveg" });
+    await expectRefusal(addToCart(at(), user, { dish_id: chicken.id }), "DIET_BLOCKED");
+    const { restaurants, hidden } = await searchRestaurants(at(), user, { query: "chicken" });
+    expect(restaurants.flatMap((r) => r.dishes).filter((d) => d.veg_type !== "veg")).toEqual([]);
+    expect(hidden.diet).toBeGreaterThan(0);
+  });
+
+  it("can be stated with add_to_cart, and is kept even if that dish is refused", async () => {
+    const user = await makeUser(at(), { diet: "nonveg" });
+    const chicken = await findDish(db, { vegType: "nonveg" });
+    await expectRefusal(addToCart(at(), user, { dish_id: chicken.id, diet: "veg" }), "DIET_BLOCKED");
+    expect(await dietOf(user)).toBe("veg");
+  });
+
+  it("stops the preview and the order of what is already in the cart", async () => {
+    const user = await makeUser(at(), { diet: "nonveg" });
+    const chicken = await findDish(db, { vegType: "nonveg" });
+    await addToCart(at(), user, { dish_id: chicken.id });
+    const { confirmation_id } = await previewOrder(at(), user);
+    await expectRefusal(previewOrder(at(), user, { diet: "veg" }), "DIET_BLOCKED");
+    await expectRefusal(placeOrder(at(), user, { confirmation_id }), "DIET_BLOCKED");
+    expect((await viewCart(at(), user)).problems.map((p) => p.code)).toEqual(["DIET_BLOCKED"]);
+  });
+
+  it("only ever gets stricter, and never looser than the profile", async () => {
+    const user = await makeUser(at(), { diet: "eggetarian" });
+    const state = async (diet: "veg" | "jain" | "eggetarian" | "nonveg") => {
+      await searchRestaurants(at(), user, { diet });
+      return dietOf(user);
+    };
+    expect(await state("nonveg")).toBeNull();
+    expect(await state("eggetarian")).toBeNull();
+    expect(await state("veg")).toBe("veg");
+    expect(await state("nonveg")).toBe("veg");
+    expect(await state("jain")).toBe("jain");
+    expect(await state("veg")).toBe("jain");
+    await expect(searchRestaurants(at(), user, { diet: "vegan" as never })).rejects.toThrow();
+  });
+
+  it("stays when the cart is emptied by hand, and ends with the order or a fresh start", async () => {
+    const user = await makeUser(at(), { diet: "nonveg" });
+    const dish = await findDish(db, { vegType: "veg", free: true });
+    await addToCart(at(), user, { dish_id: dish.id, diet: "veg" });
+    await addToCart(at(), user, { dish_id: dish.id, mode: "set", quantity: 0 });
+    expect(await dietOf(user)).toBe("veg");
+    await addToCart(at(), user, { dish_id: dish.id });
+    const { confirmation_id } = await previewOrder(at(), user);
+    expect((await placeOrder(at(), user, { confirmation_id })).result).toBe("placed");
+    expect(await dietOf(user)).toBeNull();
+
+    await searchRestaurants(at(), user, { diet: "jain" });
+    expect((await clearCart(at(), user)).stated_diet).toBeNull();
   });
 });

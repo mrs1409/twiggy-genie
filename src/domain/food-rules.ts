@@ -1,4 +1,4 @@
-import type { Dish, User } from "@/db/schema";
+import type { Cart, Dish, User } from "@/db/schema";
 import { DomainError, type Problem } from "./errors";
 
 export const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
@@ -71,20 +71,28 @@ export function dietAllows(diet: Diet, dish: Pick<Dish, "vegType" | "jainFriendl
   }
 }
 
+// Every diet allows less than the one after it, so of two diets one is always stricter.
+const STRICTEST_FIRST: Diet[] = ["jain", "veg", "eggetarian", "nonveg"];
+export const stricterDiet = (a: Diet, b: Diet): Diet => STRICTEST_FIRST.find((d) => d === a || d === b)!;
+
+// What the user stated for this order, on top of the profile. It is kept on the cart.
+export type Stated = Pick<Cart, "statedAllergens" | "statedDiet">;
+
 // The one place that decides if a person may eat a dish. Search, menu, cart,
 // preview and place all call it.
 export function dishProblem(
   user: Pick<User, "diet" | "allergens">,
-  statedAllergens: string[],
+  stated: Stated,
   dish: Pick<Dish, "name" | "vegType" | "jainFriendly" | "allergens">,
 ): Problem | null {
-  const avoid = new Set([...user.allergens, ...statedAllergens]);
+  const avoid = new Set([...user.allergens, ...stated.statedAllergens]);
   const hits = dish.allergens.filter((a) => avoid.has(a));
   if (hits.length > 0) {
     return { code: "ALLERGEN_BLOCKED", message: `${dish.name} contains ${hits.join(" and ")}.` };
   }
-  if (!dietAllows(user.diet, dish)) {
-    return { code: "DIET_BLOCKED", message: `${dish.name} does not fit a ${user.diet} diet.` };
+  const diet = stricterDiet(user.diet, stated.statedDiet ?? user.diet);
+  if (!dietAllows(diet, dish)) {
+    return { code: "DIET_BLOCKED", message: `${dish.name} does not fit a ${diet} diet.` };
   }
   return null;
 }

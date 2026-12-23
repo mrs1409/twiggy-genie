@@ -13,7 +13,7 @@ import {
 import type { Ctx } from "./context";
 import { DomainError, refuseIf, type Problem } from "./errors";
 import { etaMinutes } from "./eta";
-import { dishProblem, normaliseAllergens } from "./food-rules";
+import { dishProblem, normaliseAllergens, stricterDiet, type Diet } from "./food-rules";
 import { isOpenNow } from "./hours";
 import { addToCartInput, MAX_QUANTITY, type AddToCartInput } from "./inputs";
 
@@ -68,27 +68,31 @@ export function cartProblems(user: User, { cart, restaurant, lines }: FullCart, 
       ? { code: "OVER_MAX_TOTAL", message: `The total is ₹${total}, above the stated limit of ₹${cart.maxTotal}.` }
       : null;
   return [
-    ...lines.map((l) => dishProblem(user, cart.statedAllergens, l.dish)),
+    ...lines.map((l) => dishProblem(user, cart, l.dish)),
     restaurantProblem(user, restaurant, now),
     overLimit,
   ].filter((p) => p !== null);
 }
 
-// Save allergens and a price limit stated in the request. Allergens are only ever
-// added here; they are cleared when the cart is ordered or emptied by its owner.
+// Save the allergens, diet and price limit stated in the request. Allergens are only
+// ever added here and the diet only gets stricter. Both are cleared when the cart is
+// ordered or emptied by its owner.
 export async function rememberLimits(
   { db }: Ctx,
   user: User,
-  limits: { allergens?: string[]; max_total?: number | null },
+  limits: { allergens?: string[]; diet?: Diet; max_total?: number | null },
 ) {
   const stated = normaliseAllergens(limits.allergens ?? []);
-  if (stated.length === 0 && limits.max_total === undefined) return;
+  if (stated.length === 0 && !limits.diet && limits.max_total === undefined) return;
   await db.transaction(async (tx) => {
     const { cart } = await lockCart(tx, user.id);
+    const before = cart.statedDiet ?? user.diet;
+    const diet = stricterDiet(before, limits.diet ?? before);
     await tx
       .update(carts)
       .set({
         statedAllergens: [...new Set([...cart.statedAllergens, ...stated])].sort(),
+        statedDiet: diet === user.diet ? null : diet,
         maxTotal: limits.max_total === undefined ? cart.maxTotal : limits.max_total,
       })
       .where(eq(carts.id, cart.id));
@@ -123,7 +127,7 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput) {
       return;
     }
 
-    refuseIf(dishProblem(user, cart.statedAllergens, dish));
+    refuseIf(dishProblem(user, cart, dish));
     refuseIf(restaurantProblem(user, restaurant, ctx.now));
 
     const fromElsewhere = cart.restaurantId !== null && cart.restaurantId !== restaurant.id;
@@ -172,7 +176,7 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput) {
 function sameNameNote(user: User, { cart, menu }: FullCart, dish: Dish): string | null {
   const facts = (d: Dish) => `₹${d.price}, spice level ${d.spiceLevel} of 5`;
   const others = menu.filter(
-    (d) => d.name === dish.name && facts(d) !== facts(dish) && !dishProblem(user, cart.statedAllergens, d),
+    (d) => d.name === dish.name && facts(d) !== facts(dish) && !dishProblem(user, cart, d),
   );
   if (others.length === 0) return null;
   const list = [...new Set(others.map(facts))].join("; ");
@@ -197,6 +201,7 @@ export function describeCart(user: User, full: FullCart, now: Date) {
     budget: user.budget,
     over_budget: user.budget !== null && total > user.budget,
     stated_allergens: cart.statedAllergens,
+    stated_diet: cart.statedDiet,
     max_total: cart.maxTotal,
     problems: lines.length > 0 ? cartProblems(user, full, now) : [],
   };
@@ -205,7 +210,7 @@ export function describeCart(user: User, full: FullCart, now: Date) {
 export async function viewCart(ctx: Ctx, user: User) {
   const [cart] = await ctx.db.select().from(carts).where(eq(carts.userId, user.id));
   if (!cart) {
-    const empty: Cart = { id: "", userId: user.id, restaurantId: null, statedAllergens: [], maxTotal: null };
+    const empty: Cart = { id: "", userId: user.id, restaurantId: null, statedAllergens: [], statedDiet: null, maxTotal: null };
     return describeCart(user, { cart: empty, restaurant: null, menu: [], lines: [] }, ctx.now);
   }
   return describeCart(user, await loadContents(ctx.db, cart), ctx.now);

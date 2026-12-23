@@ -4,7 +4,7 @@ import { rememberLimits } from "./cart";
 import type { Ctx } from "./context";
 import { DomainError } from "./errors";
 import { distanceKm, etaMinutes } from "./eta";
-import { dishProblem } from "./food-rules";
+import { dishProblem, type Stated } from "./food-rules";
 import { isOpenNow } from "./hours";
 import { searchInput, type SearchInput } from "./inputs";
 
@@ -43,10 +43,10 @@ function describeDish(d: Dish, r: Restaurant, user: User) {
   };
 }
 
-// Allergens and a price limit stated earlier in this order are kept on the cart.
-async function statedLimits({ db }: Ctx, user: User) {
+// Allergens, a diet and a price limit stated earlier in this order are kept on the cart.
+async function statedLimits({ db }: Ctx, user: User): Promise<Stated & { maxTotal: number | null }> {
   const [cart] = await db.select().from(carts).where(eq(carts.userId, user.id));
-  return { avoid: cart?.statedAllergens ?? [], maxTotal: cart?.maxTotal ?? null };
+  return cart ?? { statedAllergens: [], statedDiet: null, maxTotal: null };
 }
 
 type Row = { dish: Dish; restaurant: Restaurant };
@@ -90,10 +90,10 @@ const cityDishes = ({ db }: Ctx, user: User) =>
 // What this user can order right now: cuisine -> kinds of dish, without the sizes
 // "(Large)" and so on. Genie gets this list, so that it only suggests food we sell.
 export async function foodOnOffer(ctx: Ctx, user: User): Promise<Map<string, string[]>> {
-  const { avoid } = await statedLimits(ctx, user);
+  const stated = await statedLimits(ctx, user);
   const offer = new Map<string, Set<string>>();
   for (const { dish, restaurant } of await cityDishes(ctx, user)) {
-    if (!isOpenNow(restaurant, ctx.now) || dishProblem(user, avoid, dish)) continue;
+    if (!isOpenNow(restaurant, ctx.now) || dishProblem(user, stated, dish)) continue;
     const kinds = offer.get(restaurant.cuisine) ?? new Set();
     offer.set(restaurant.cuisine, kinds.add(kindOf(dish)));
   }
@@ -103,8 +103,13 @@ export async function foodOnOffer(ctx: Ctx, user: User): Promise<Map<string, str
 export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput) {
   const filters = searchInput.parse(input);
   // Saved on the cart, so "no peanuts, under 300" said while searching still holds when ordering.
-  await rememberLimits(ctx, user, { allergens: filters.exclude_allergens, max_total: filters.max_total });
-  const { avoid, maxTotal } = await statedLimits(ctx, user);
+  await rememberLimits(ctx, user, {
+    allergens: filters.exclude_allergens,
+    diet: filters.diet,
+    max_total: filters.max_total,
+  });
+  const stated = await statedLimits(ctx, user);
+  const { maxTotal } = stated;
 
   const rows = await cityDishes(ctx, user);
 
@@ -127,7 +132,7 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
     if (!matches) continue;
 
     closeCuisines.add(restaurant.cuisine);
-    const problem = dishProblem(user, avoid, dish);
+    const problem = dishProblem(user, stated, dish);
     if (problem) {
       hidden[problem.code === "ALLERGEN_BLOCKED" ? "allergen" : "diet"]++;
       continue;
@@ -167,7 +172,7 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
   // Everything this user can have now, whatever they searched for.
   const safe = rows.filter(
     ({ dish, restaurant }) =>
-      isOpenNow(restaurant, ctx.now) && !dishProblem(user, avoid, dish) && (!filters.veg_only || dish.vegType === "veg"),
+      isOpenNow(restaurant, ctx.now) && !dishProblem(user, stated, dish) && (!filters.veg_only || dish.vegType === "veg"),
   );
   const limit = Math.min(maxTotal ?? Infinity, filters.max_price ?? Infinity);
   const affordable = safe.filter((r) => r.dish.price <= limit);
@@ -218,7 +223,7 @@ export async function getMenu(ctx: Ctx, user: User, restaurantId: string) {
   const [restaurant] = await ctx.db.select().from(restaurants).where(eq(restaurants.id, restaurantId));
   if (!restaurant) throw new DomainError("RESTAURANT_NOT_FOUND", `There is no restaurant ${restaurantId}.`);
 
-  const { avoid } = await statedLimits(ctx, user);
+  const stated = await statedLimits(ctx, user);
   const menu = await ctx.db
     .select()
     .from(dishes)
@@ -231,7 +236,7 @@ export async function getMenu(ctx: Ctx, user: User, restaurantId: string) {
       delivers_to_user: restaurant.city === user.city,
     },
     dishes: menu.map((d) => {
-      const problem = dishProblem(user, avoid, d);
+      const problem = dishProblem(user, stated, d);
       return {
         ...describeDish(d, restaurant, user),
         allowed_for_user: !problem,

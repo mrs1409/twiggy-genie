@@ -33,7 +33,7 @@ export async function runTurn(ctx: Ctx, user: User, token: string, text: string)
   const [latestOrder] = await listOrders(ctx, user);
   const toolCalls: ToolCallLog[] = [];
   const { max_total: maxTotal } = await viewCart(ctx, user);
-  const { tools, close } = await genieTools({ token, message: text, approved, maxTotal, log: toolCalls });
+  const { tools, close } = await genieTools({ token, message: text, approved, maxTotal, history, log: toolCalls });
   const used = { steps: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
   let ok = true;
 

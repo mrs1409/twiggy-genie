@@ -261,6 +261,19 @@ describe("the conversation", () => {
     expect(calls.map((c) => c.output.content[0].text.split(":")[0])).toEqual(["DIET_BLOCKED", "ALLERGEN_BLOCKED"]);
   });
 
+  it("lets the user choose when a search found nothing", async () => {
+    const user = await newUser({ allergens: ["peanut"] });
+    const dish = await findDish(db(), { lacks: "peanut" });
+    const search = (query: string) => ({ tool: "search_restaurants", input: { query } });
+    script(search("kung pao"), search(dish.name), add(dish.id), "Kung Pao has peanut. How about this instead?");
+    const first = await say(user, "add a Kung Pao Chicken");
+    expect(first.calls.at(-1)!.output.content[0].text).toMatch(/^CHOICE_NEEDED/);
+
+    // Now they have seen it, so it can be added, even after another empty search.
+    script(search("kung pao"), add(dish.id), "Shall I?");
+    expect((await say(user, "ok, that one")).calls.at(-1)!.output.items[0].dish_id).toBe(dish.id);
+  });
+
   it("does not let the model raise a stated limit by itself", async () => {
     const user = await newUser();
     const dish = await findDish(db(), { minPrice: 200 });

@@ -1,5 +1,5 @@
 import { createMCPClient } from "@ai-sdk/mcp";
-import type { ToolSet } from "ai";
+import type { ToolSet, UIMessage } from "ai";
 import * as mcpRoute from "@/app/mcp/route";
 import type { ToolCallLog } from "@/db/schema";
 import { mayRaiseLimit } from "./confirm";
@@ -16,6 +16,12 @@ const refusal = (text: string) => ({ isError: true, content: [{ type: "text", te
 
 const NOT_CONFIRMED =
   "ORDER_NOT_CONFIRMED: Nothing was ordered. The user's latest message is not a plain yes to a preview shown in your previous message. If you have not called preview_order in this reply, call it now: the user's yes only counts if your reply has a preview. Then ask the user to reply yes, and stop.";
+
+const NOT_CHOSEN =
+  "CHOICE_NEEDED: Nothing was added. A search in this reply found nothing, so the user has not chosen this dish. Offer two or three alternatives with dish, restaurant and price, ask which one they want, and stop.";
+
+// The dishes that a tool showed in earlier turns, so the user may have chosen one.
+const dishesShown = (history: UIMessage[]) => new Set(JSON.stringify(history).match(/\bD\d{4}\b/g));
 
 // Models like to fill fields they do not need with null. For max_total that would
 // silently remove a limit the user stated, so Genie's nulls are never sent.
@@ -37,12 +43,16 @@ type Turn = {
   message: string; // what the user just wrote
   approved: string | null; // the confirmation id they just said yes to
   maxTotal: number | null; // the price limit on the cart
+  history: UIMessage[]; // earlier turns
   log: ToolCallLog[];
 };
 
-// The 8 MCP tools, with three things added: the order gate, a guard on the user's
-// price limit, and a log of every call.
-export async function genieTools({ token, message, approved, maxTotal, log }: Turn) {
+// The 8 MCP tools, with four things added: the order gate, a guard on the user's price
+// limit, the rule that the user chooses the alternative, and a log of every call.
+export async function genieTools({ token, message, approved, maxTotal, history, log }: Turn) {
+  const shown = dishesShown(history);
+  let searchFailed = false;
+
   const client = await createMCPClient({
     transport: {
       type: "http",
@@ -62,7 +72,9 @@ export async function genieTools({ token, message, approved, maxTotal, log }: Tu
         if (newLimit && maxTotal && newLimit > maxTotal && !mayRaiseLimit(message, newLimit)) delete sent.max_total;
         else if (newLimit) maxTotal = newLimit;
 
-        const blocked = name === "place_order" && !approved;
+        let blocked: string | null = null;
+        if (name === "place_order" && !approved) blocked = NOT_CONFIRMED;
+        if (name === "add_to_cart" && searchFailed && !shown.has(String(sent.dish_id))) blocked = NOT_CHOSEN;
         if (name === "place_order") {
           // Models sometimes miscopy an id. We know which one the user approved, so we
           // send that one, and only once per turn.
@@ -78,7 +90,9 @@ export async function genieTools({ token, message, approved, maxTotal, log }: Tu
           }
         };
         const started = Date.now();
-        const result: McpResult = blocked ? refusal(NOT_CONFIRMED) : await callTool();
+        const result: McpResult = blocked ? refusal(blocked) : await callTool();
+        const found = result.structuredContent as { restaurants?: unknown[] } | undefined;
+        if (name === "search_restaurants" && found?.restaurants?.length === 0) searchFailed = true;
         log.push({ name, ok: !result.isError, ms: Date.now() - started });
         // The typed result alone. The MCP envelope repeats it as text.
         return result.isError ? result : result.structuredContent;

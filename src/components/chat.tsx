@@ -59,6 +59,11 @@ export function Chat({ profile, history, onLogOut }: Props) {
     setMessages([]);
   }
 
+  // Empties the cart and forgets the diet, allergens and limit stated for this order.
+  async function emptyCart() {
+    setCart(await api<Cart>("/api/cart", "DELETE"));
+  }
+
   return (
     <div className="app">
       <header>
@@ -125,7 +130,7 @@ export function Chat({ profile, history, onLogOut }: Props) {
       <aside>
         <section>
           <h2>Cart</h2>
-          <CartPanel cart={cart} />
+          <CartPanel cart={cart} onEmpty={busy ? undefined : () => void emptyCart().catch(console.error)} />
         </section>
         {liveOrder && (
           <section>

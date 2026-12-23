@@ -81,6 +81,7 @@ export const carts = pgTable("carts", {
   restaurantId: text("restaurant_id").references(() => restaurants.id),
   statedAllergens: text("stated_allergens").array().notNull().default(sql`'{}'::text[]`),
   maxTotal: integer("max_total"),
+  statedDiet: text("stated_diet", { enum: ["veg", "jain", "eggetarian", "nonveg"] }), // stricter than the profile
 });
 
 export const cartItems = pgTable(

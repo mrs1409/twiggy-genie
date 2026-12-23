@@ -11,6 +11,12 @@ const allergenList = z
     "Allergens the user mentioned for this order, e.g. ['peanut']. Remembered until the order is placed. Allergens in the profile always apply and need not be repeated.",
   );
 
+const statedDiet = z
+  .enum(DIETS)
+  .describe(
+    "Set it when the user states a diet for this order, e.g. 'I am vegetarian today'. It can only make the profile diet stricter. Remembered until the order is placed.",
+  );
+
 const maxTotal = z
   .number()
   .int()
@@ -48,7 +54,8 @@ export const profileChanges = z.strictObject({
 export const searchInput = z.strictObject({
   query: z.string().max(100).optional().describe("Words from the dish, restaurant or cuisine name"),
   cuisine: z.string().max(40).optional(),
-  veg_only: z.boolean().optional(),
+  veg_only: z.boolean().optional().describe("Only a filter for this search. For a diet the user stated, use diet"),
+  diet: statedDiet.optional(),
   max_price: z.number().positive().optional().describe("Only a filter: highest price of one dish, in rupees. For a limit the user stated, use max_total"),
   max_total: maxTotal.optional(),
   min_rating: z.number().min(0).max(5).optional().describe("Lowest restaurant rating"),
@@ -83,6 +90,7 @@ export const addToCartInput = z
       .default(false)
       .describe("Empty a cart from another restaurant first. Only when the user agreed to it."),
     allergens: allergenList.optional(),
+    diet: statedDiet.optional(),
     max_total: maxTotal.optional(),
   })
   .refine((v) => v.mode === "set" || v.quantity > 0, {
@@ -92,6 +100,7 @@ export const addToCartInput = z
 
 export const previewInput = z.strictObject({
   allergens: allergenList.optional(),
+  diet: statedDiet.optional(),
   max_total: maxTotal.optional(),
 });
 

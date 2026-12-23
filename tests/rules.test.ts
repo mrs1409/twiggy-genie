@@ -2,10 +2,11 @@ import { describe, expect, it, test } from "vitest";
 import dishData from "../data/dishes.json";
 import { withFishAllergen } from "@/db/seed";
 import { distanceKm, etaMinutes } from "@/domain/eta";
-import { ALLERGENS, DIETS, dietAllows, dishProblem, normaliseAllergens } from "@/domain/food-rules";
+import { ALLERGENS, DIETS, dietAllows, dishProblem, normaliseAllergens, stricterDiet } from "@/domain/food-rules";
 import { isOpenNow, isWithinHours } from "@/domain/hours";
 import { canCancel, orderStatus, timeline } from "@/domain/order-status";
 
+const NOTHING_STATED = { statedAllergens: [], statedDiet: null };
 const ist = (clock: string) => new Date(`2026-12-23T${clock}:00+05:30`);
 
 describe("diet", () => {
@@ -39,7 +40,7 @@ describe("every diet and allergen against all 3,000 dishes", () => {
   }));
 
   test.each(DIETS.flatMap((diet) => ALLERGENS.map((a) => [diet, a] as const)))("%s, no %s", (diet, allergen) => {
-    const allowed = all.filter((d) => !dishProblem({ diet, allergens: [allergen] }, [], d));
+    const allowed = all.filter((d) => !dishProblem({ diet, allergens: [allergen] }, NOTHING_STATED, d));
     expect(allowed.length).toBeGreaterThan(0);
     expect(allowed.filter((d) => d.allergens.includes(allergen))).toEqual([]);
     if (diet !== "nonveg") expect(allowed.filter((d) => d.vegType === "nonveg")).toEqual([]);
@@ -48,17 +49,31 @@ describe("every diet and allergen against all 3,000 dishes", () => {
   });
 });
 
+describe("a diet stated for one order", () => {
+  const dish = (vegType: "veg" | "egg" | "nonveg", jainFriendly = false) => ({ name: "x", vegType, jainFriendly, allergens: [] });
+  const kinds = [dish("veg", true), dish("veg"), dish("egg"), dish("nonveg")];
+
+  // For every profile diet and every stated diet: a dish is allowed only if both allow it.
+  test.each(DIETS.flatMap((profile) => DIETS.map((stated) => [profile, stated] as const)))("profile %s, stated %s", (profile, statedDiet) => {
+    for (const d of kinds) {
+      const allowed = !dishProblem({ diet: profile, allergens: [] }, { statedAllergens: [], statedDiet }, d);
+      expect(allowed).toBe(dietAllows(profile, d) && dietAllows(statedDiet, d));
+    }
+    expect(stricterDiet(profile, statedDiet)).toBe(stricterDiet(statedDiet, profile));
+  });
+});
+
 describe("allergens", () => {
   const dish = { name: "Chikki", vegType: "veg", jainFriendly: true, allergens: ["peanut"] } as const;
   const food = { ...dish, allergens: [...dish.allergens] };
 
   it("blocks an allergen from the profile", () => {
-    expect(dishProblem({ diet: "veg", allergens: ["peanut"] }, [], food)?.code).toBe("ALLERGEN_BLOCKED");
+    expect(dishProblem({ diet: "veg", allergens: ["peanut"] }, NOTHING_STATED, food)?.code).toBe("ALLERGEN_BLOCKED");
   });
 
   it("blocks an allergen stated only in the request", () => {
-    expect(dishProblem({ diet: "veg", allergens: [] }, ["peanut"], food)?.code).toBe("ALLERGEN_BLOCKED");
-    expect(dishProblem({ diet: "veg", allergens: [] }, [], food)).toBeNull();
+    expect(dishProblem({ diet: "veg", allergens: [] }, { ...NOTHING_STATED, statedAllergens: ["peanut"] }, food)?.code).toBe("ALLERGEN_BLOCKED");
+    expect(dishProblem({ diet: "veg", allergens: [] }, NOTHING_STATED, food)).toBeNull();
   });
 
   test.each([

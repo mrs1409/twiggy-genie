@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DIETS } from "./food-rules";
 
 // What each tool returns. The MCP server checks every result against these before
 // sending it. The objects are strict, so a field we did not mean to expose (such
@@ -72,6 +73,7 @@ const cartFields = {
   budget: rupees.nullable().describe("The user's usual budget"),
   over_budget: z.boolean(),
   stated_allergens: allergens.describe("Allergens stated for this order, on top of the profile"),
+  stated_diet: z.enum(DIETS).nullable().describe("Diet stated for this order, if stricter than the profile"),
   max_total: rupees.nullable().describe("Hard limit the user stated for this order"),
 };
 
