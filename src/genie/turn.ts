@@ -10,6 +10,7 @@ import {
 } from "ai";
 import { turns, type ToolCallLog, type User } from "@/db/schema";
 import type { Ctx } from "@/domain/context";
+import { viewCart } from "@/domain/cart";
 import { foodOnOffer } from "@/domain/catalog";
 import { listOrders } from "@/domain/orders";
 import { approvedConfirmation } from "./confirm";
@@ -31,7 +32,8 @@ export async function runTurn(ctx: Ctx, user: User, token: string, text: string)
 
   const [latestOrder] = await listOrders(ctx, user);
   const toolCalls: ToolCallLog[] = [];
-  const { tools, close } = await genieTools(token, approved, toolCalls);
+  const { max_total: maxTotal } = await viewCart(ctx, user);
+  const { tools, close } = await genieTools({ token, message: text, approved, maxTotal, log: toolCalls });
   const used = { steps: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
   let ok = true;
 

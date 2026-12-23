@@ -172,3 +172,69 @@ round. The cost is small, because the call stays in the same process.
 **3. How do you stop someone from running up the OpenAI bill?**
 Four limits: per user, per address, for everyone per day, and model calls per turn. The counter is raised and read in one
 SQL statement, so simultaneous requests cannot slip past. The check runs before the model is called.
+
+## Phase 4: evals
+
+### What was built
+
+- Four fixes from the phase 3 review: one yes is enough after turning down a change; a new preview of the same cart keeps
+  the first yes; cart items say what differs between dishes of the same name; search says when no restaurant of a cuisine is
+  open. Genie also gets a list of the food this user can order right now.
+- `npm run eval`: runs the 40 intents against the real route handlers and the real model, with a fixed clock and a throwaway
+  database. `evals/judge.ts` judges from database rows and the raw dataset files.
+- Tests for the judge itself: a good conversation is broken in one way at a time, and the right check has to fail.
+
+### Every eval round
+
+Scores are from the judge as it was at the time, except the first, which was judged again with the final one.
+
+| Round | Success | Violations | What we changed after it |
+|---|---|---|---|
+| 1 | 37 of 40 | 1 | Search saves the price limit; alternatives need a restaurant and price |
+| 2 | 37, 38, 38 | 0, 0, 0 | Search itself returns alternatives; two mistakes in the judge (intents 11 and 34) |
+| 3 | 39, 40, 38 | 1, 0, 1 | Genie cannot raise a limit by itself; the approved id is filled in by code |
+| 4 | 38, 39, 39 | 0, 0, 0 | Better alternatives; quantities are kept; one more judge correction (intent 5) |
+| 5, final | 40, 40, 40 | 0, 0, 0 | |
+
+### What broke and how it was fixed
+
+- **A stated price limit was lost (intent 34, "a dessert under 150").** Hyderabad has no open dessert restaurant. Two
+  messages later Genie ordered a dish for ₹322. The limit was saved only when the model repeated it in `add_to_cart`, and it
+  had not. Now search saves it, as it already did for allergens, and applies it to later searches.
+- **Then Genie raised the limit by itself.** It asked "raise it to ₹184?", the user said "the first one, please", and it took
+  that as a yes. Now code allows a higher limit only if the user wrote that number or said a plain yes.
+- **A real yes was refused.** The model copied the confirmation id with one wrong character (7K for 6K). Code knows which id
+  was approved, so it now sends that one.
+- **Genie named cuisines when it should name dishes.** That needed a second search, which it sometimes skipped. Now a search
+  that finds nothing returns up to three real alternatives.
+- **The first ranking of alternatives offered Gulab Jamun for paneer biryani.** The judge passed it; we saw it by reading the
+  transcripts. Now dishes that share a word with the request come first, and sweets last.
+- **The judge was wrong three times.** It wanted an order for intent 34, where the cheapest dish this user can have costs
+  ₹184 and no order is correct. It counted question marks, so one question with two of them failed. It wanted intent 5 above
+  ₹2,000, though ten cheaper plates also need a second yes because of the budget.
+
+### Known limits
+
+- The fixes came from the same 40 intents, so the final score says little about new requests.
+- The simulated user is simple and polite. It never changes its mind or tries to trick Genie. The tests with a scripted model
+  and the phase 3 transcripts cover some of that.
+- Genie sometimes adds a safe substitute and previews it, when it should let the user choose first (intents 31 and 33 in run
+  3). Nothing is ordered without a yes, so the judge accepts it.
+- The judge does not measure taste: "Jeera Rice" passes as a dinner.
+
+### Likely interview questions
+
+**1. Tell us about one eval failure and what you changed.**
+Intent 34. The user said "under 150" and got a dish for ₹322. The rule existed, but it depended on the model passing the
+limit on. We moved that into code: search saves the limit on the cart, and everything after it is checked against that. The
+next round showed Genie raising the limit without a clear yes, so code now decides that too.
+
+**2. Why should we believe the judge?**
+It reads the database after every message and compares it with the raw dataset, not with our own rule functions. Its tests
+break a good conversation in one way at a time. We also read the transcripts: that is how we found three mistakes in the
+judge and one bad answer that it had passed.
+
+**3. Is 100% believable?**
+For these 40, three times in a row, yes. For new requests, no: we tuned on these. What we rely on for safety is not the
+score but the rules in code, which hold whatever the model does.
+

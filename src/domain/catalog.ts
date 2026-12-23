@@ -9,6 +9,10 @@ import { isOpenNow } from "./hours";
 import { searchInput, type SearchInput } from "./inputs";
 
 const DISHES_PER_RESTAURANT = 5;
+const ALTERNATIVES = 3;
+
+// "Masala Dosa (Large)" and "Masala Dosa (Special)" are the same kind of dish.
+const kindOf = (d: Dish) => d.name.replace(/( \((Regular|Large|Combo|Special)\))+$/, "");
 
 // Note what is missing: the description, because it is untrusted text.
 function describeRestaurant(r: Restaurant, user: User, now: Date) {
@@ -39,10 +43,29 @@ function describeDish(d: Dish, r: Restaurant, user: User) {
   };
 }
 
-// Allergens stated earlier in this order are kept on the cart.
-async function statedAllergens({ db }: Ctx, user: User): Promise<string[]> {
+// Allergens and a price limit stated earlier in this order are kept on the cart.
+async function statedLimits({ db }: Ctx, user: User) {
   const [cart] = await db.select().from(carts).where(eq(carts.userId, user.id));
-  return cart?.statedAllergens ?? [];
+  return { avoid: cart?.statedAllergens ?? [], maxTotal: cart?.maxTotal ?? null };
+}
+
+type Row = { dish: Dish; restaurant: Restaurant };
+
+// What to offer when a search finds nothing: dishes this user can order now, within
+// their limit, each of a different kind. Closest to the request first, then best rated.
+function pickAlternatives(orderable: Row[], query: string, closeCuisines: Set<string>, user: User) {
+  const closeness = ({ dish, restaurant }: Row) => {
+    const name = dish.name.toLowerCase();
+    const sharedWords = wordsOf(query).filter((w) => name.includes(w)).length;
+    if (closeCuisines.has(restaurant.cuisine)) return sharedWords + 1;
+    return restaurant.cuisine === "Desserts" ? -1 : sharedWords; // a sweet does not replace a meal
+  };
+  const best = [...orderable].sort((a, b) => closeness(b) - closeness(a) || b.dish.rating - a.dish.rating);
+  const firstOfKind = best.filter((row, i) => best.findIndex((other) => kindOf(other.dish) === kindOf(row.dish)) === i);
+  return firstOfKind.slice(0, ALTERNATIVES).map(({ dish, restaurant }) => ({
+    ...describeDish(dish, restaurant, user),
+    restaurant: { id: restaurant.id, name: restaurant.name, cuisine: restaurant.cuisine },
+  }));
 }
 
 // "biryanis" should find "Biryani", so a trailing s is dropped from longer words.
@@ -67,26 +90,27 @@ const cityDishes = ({ db }: Ctx, user: User) =>
 // What this user can order right now: cuisine -> kinds of dish, without the sizes
 // "(Large)" and so on. Genie gets this list, so that it only suggests food we sell.
 export async function foodOnOffer(ctx: Ctx, user: User): Promise<Map<string, string[]>> {
-  const avoid = await statedAllergens(ctx, user);
+  const { avoid } = await statedLimits(ctx, user);
   const offer = new Map<string, Set<string>>();
   for (const { dish, restaurant } of await cityDishes(ctx, user)) {
     if (!isOpenNow(restaurant, ctx.now) || dishProblem(user, avoid, dish)) continue;
     const kinds = offer.get(restaurant.cuisine) ?? new Set();
-    offer.set(restaurant.cuisine, kinds.add(dish.name.replace(/( \((Regular|Large|Combo|Special)\))+$/, "")));
+    offer.set(restaurant.cuisine, kinds.add(kindOf(dish)));
   }
   return new Map([...offer].sort().map(([cuisine, kinds]) => [cuisine, [...kinds].sort()]));
 }
 
 export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput) {
   const filters = searchInput.parse(input);
-  // Saved on the cart, so "no peanuts" said while searching still holds when ordering.
-  await rememberLimits(ctx, user, { allergens: filters.exclude_allergens });
-  const avoid = await statedAllergens(ctx, user);
+  // Saved on the cart, so "no peanuts, under 300" said while searching still holds when ordering.
+  await rememberLimits(ctx, user, { allergens: filters.exclude_allergens, max_total: filters.max_total });
+  const { avoid, maxTotal } = await statedLimits(ctx, user);
 
   const rows = await cityDishes(ctx, user);
 
   // Matching dishes we leave out, counted so the caller can say why.
-  const hidden = { allergen: 0, diet: 0, closed: 0 };
+  const hidden = { allergen: 0, diet: 0, closed: 0, over_limit: 0 };
+  const closeCuisines = new Set<string>(); // of dishes that matched but were left out
   const found = new Map<string, { restaurant: Restaurant; dishes: ReturnType<typeof describeDish>[] }>();
 
   for (const { dish, restaurant } of rows) {
@@ -102,6 +126,7 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
       dish.spiceLevel <= (filters.max_spice ?? 5);
     if (!matches) continue;
 
+    closeCuisines.add(restaurant.cuisine);
     const problem = dishProblem(user, avoid, dish);
     if (problem) {
       hidden[problem.code === "ALLERGEN_BLOCKED" ? "allergen" : "diet"]++;
@@ -109,6 +134,10 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
     }
     if (!isOpenNow(restaurant, ctx.now)) {
       hidden.closed++;
+      continue;
+    }
+    if (maxTotal !== null && dish.price > maxTotal) {
+      hidden.over_limit++;
       continue;
     }
     const entry = found.get(restaurant.id) ?? { restaurant, dishes: [] };
@@ -135,6 +164,19 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
   // The cuisine asked for, either in its own field or as part of the query.
   const cuisine =
     filters.cuisine?.trim() || allCuisines.find((c) => simplified(filters.query ?? "").includes(simplified(c.name)))?.name;
+  // Everything this user can have now, whatever they searched for.
+  const safe = rows.filter(
+    ({ dish, restaurant }) =>
+      isOpenNow(restaurant, ctx.now) && !dishProblem(user, avoid, dish) && (!filters.veg_only || dish.vegType === "veg"),
+  );
+  const limit = Math.min(maxTotal ?? Infinity, filters.max_price ?? Infinity);
+  const affordable = safe.filter((r) => r.dish.price <= limit);
+  const nothing = results.length === 0;
+  let note = nothing ? emptyNote(user.city, openCuisines, cuisine, hidden, maxTotal) : null;
+  if (nothing && affordable.length === 0 && safe.length > 0) {
+    note += ` Nothing this user can have costs ₹${limit} or less. The cheapest dish of any kind is ₹${Math.min(...safe.map((r) => r.dish.price))}.`;
+  }
+
   return {
     restaurants: results.slice(0, filters.limit).map((e) => ({
       ...describeRestaurant(e.restaurant, user, ctx.now),
@@ -143,7 +185,8 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
     })),
     total_restaurants: results.length,
     hidden,
-    note: results.length > 0 ? null : emptyNote(user.city, openCuisines, cuisine, hidden),
+    note,
+    alternatives: nothing ? pickAlternatives(affordable, filters.query ?? "", closeCuisines, user) : [],
   };
 }
 
@@ -151,7 +194,8 @@ function emptyNote(
   city: string,
   openCuisines: string[],
   cuisine: string | undefined,
-  hidden: Record<"allergen" | "diet" | "closed", number>,
+  hidden: Record<"allergen" | "diet" | "closed" | "over_limit", number>,
+  maxTotal: number | null,
 ) {
   if (openCuisines.length === 0) return `Every restaurant in ${city} is closed right now. Most open at 10:00 IST.`;
   const open = `Open now: ${openCuisines.join(", ")}.`;
@@ -162,6 +206,7 @@ function emptyNote(
     hidden.allergen && `${hidden.allergen} contain an allergen the user avoids`,
     hidden.diet && `${hidden.diet} do not fit the user's diet`,
     hidden.closed && `${hidden.closed} are at restaurants that are closed now`,
+    hidden.over_limit && `${hidden.over_limit} cost more than the stated limit of ₹${maxTotal}`,
   ].filter(Boolean);
   if (reasons.length === 0) return `Nothing in ${city} matches these filters. Try a different dish or looser filters. ${open}`;
   return `No dish can be ordered. Of the matching dishes, ${reasons.join(", ")}. Offer an alternative.`;
@@ -173,7 +218,7 @@ export async function getMenu(ctx: Ctx, user: User, restaurantId: string) {
   const [restaurant] = await ctx.db.select().from(restaurants).where(eq(restaurants.id, restaurantId));
   if (!restaurant) throw new DomainError("RESTAURANT_NOT_FOUND", `There is no restaurant ${restaurantId}.`);
 
-  const avoid = await statedAllergens(ctx, user);
+  const { avoid } = await statedLimits(ctx, user);
   const menu = await ctx.db
     .select()
     .from(dishes)

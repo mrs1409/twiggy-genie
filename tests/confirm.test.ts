@@ -1,6 +1,16 @@
 import type { UIMessage } from "ai";
 import { describe, expect, it, test } from "vitest";
-import { approvedConfirmation, isYes } from "@/genie/confirm";
+import { approvedConfirmation, isYes, mayRaiseLimit } from "@/genie/confirm";
+
+describe("mayRaiseLimit", () => {
+  it.each([["make it 544"], ["ok, up to ₹544 then"], ["1,544 or 544"], ["yes"], ["yes please"]])("allows 544 after %j", (text) =>
+    expect(mayRaiseLimit(text, 544)).toBe(true));
+  it("reads 1,500 as one number", () => expect(mayRaiseLimit("up to 1,500", 1500)).toBe(true));
+  it.each([["the first one, please"], ["you choose"], ["make it two"], ["no, keep it under 300"], ["yes, but only 400"], ["5440"]])(
+    "does not allow 544 after %j",
+    (text) => expect(mayRaiseLimit(text, 544)).toBe(false),
+  );
+});
 
 describe("isYes", () => {
   it.each([

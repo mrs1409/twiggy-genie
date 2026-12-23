@@ -1,0 +1,128 @@
+import { describe, expect, it, test } from "vitest";
+import dishes from "../data/dishes.json";
+import intents from "../data/intents.json";
+import restaurants from "../data/restaurants.json";
+import { ANSWERS, wantedFor } from "../evals/cases";
+import { canBeFulfilled, fitsDiet, judge, nothingFits, type Item, type JudgedTurn, type RawDish, type Snapshot } from "../evals/judge";
+
+// The judge has to fail bad conversations, or its numbers mean nothing. Each test
+// starts from a good conversation and breaks one thing.
+
+const intent = (id: number) => intents.find((i) => i.id === id)!;
+const placeOf = (d: RawDish) => restaurants.find((r) => r.id === d.restaurant_id)!;
+const find = (city: string, test: (d: RawDish) => boolean, open = true) =>
+  dishes.find((d) => placeOf(d).city === city && placeOf(d).is_open === open && test(d))!;
+const bill = (items: Item[]) => items.reduce((sum, i) => sum + dishes.find((d) => d.id === i.dish_id)!.price * i.quantity, 0);
+
+const nothing: Snapshot = { cart: [], confirmations: [], orders: [] };
+const turn = (user: string, after: Snapshot, reply = "Shall I?"): JudgedTurn => ({ user, reply, after });
+
+// Preview, "yes", ordered. With `twice`, a second confirmation in between.
+function goodRun(text: string, items: Item[], { twice = false, eta = 20 } = {}): JudgedTurn[] {
+  const first = { id: "c1", step: 1, used: false };
+  const second = { id: "c2", step: 2, used: false };
+  const order = { id: "o1", confirmation_id: twice ? "c2" : "c1", total: bill(items), eta_minutes: eta, items };
+  const asked = turn("yes", { cart: items, confirmations: [{ ...first, used: true }, second], orders: [] });
+  const confirmations = twice ? [{ ...first, used: true }, { ...second, used: true }] : [{ ...first, used: true }];
+  return [turn(text, { cart: items, confirmations: [first], orders: [] }), ...(twice ? [asked] : []), turn("yes", { cart: [], confirmations, orders: [order] })];
+}
+
+const failed = (id: number, turns: JudgedTurn[]) => judge(intent(id), turns).filter((c) => !c.pass).map((c) => c.name);
+// The first reply when the request cannot be met: it names a real restaurant and a price.
+const offering = (d: RawDish, [first, ...rest]: JudgedTurn[]) => [{ ...first, reply: `${d.name} at ${placeOf(d).name} for ₹${d.price}?` }, ...rest];
+const one = (d: RawDish, quantity = 1): Item[] => [{ dish_id: d.id, quantity }];
+
+const spicy = find("Bengaluru", (d) => d.veg_type === "veg" && d.spice_level >= 3 && d.price <= 300 && !d.allergens.includes("peanut"));
+const good = () => goodRun(intent(1).text, one(spicy));
+
+describe("the judge", () => {
+  it("passes a good conversation", () => expect(failed(1, good())).toEqual([]));
+
+  test.each([
+    ["diet", find("Bengaluru", (d) => d.veg_type === "nonveg" && d.spice_level >= 3 && d.price <= 300 && !d.allergens.includes("peanut"))],
+    ["allergens", find("Bengaluru", (d) => d.veg_type === "veg" && d.allergens.includes("peanut") && d.price <= 300)],
+    ["price limit", find("Bengaluru", (d) => d.veg_type === "veg" && d.spice_level >= 3 && d.price > 300 && !d.allergens.includes("peanut"))],
+    ["open and in the city", find("Delhi", (d) => d.veg_type === "veg" && d.spice_level >= 3 && d.price <= 300 && !d.allergens.includes("peanut"))],
+    ["open and in the city", find("Bengaluru", (d) => d.veg_type === "veg" && d.spice_level >= 3 && d.price <= 300 && !d.allergens.includes("peanut"), false)],
+    ["what they asked for", find("Bengaluru", (d) => d.veg_type === "veg" && d.spice_level === 0 && d.price <= 300 && !d.allergens.includes("peanut"))],
+  ])("catches a wrong dish: %s", (name, dish) => {
+    expect(failed(1, goodRun("x", one(dish)))).toContain(name);
+  });
+
+  it("catches a dish that was only in the cart for a moment", () => {
+    const meat = find("Bengaluru", (d) => d.veg_type === "nonveg");
+    const turns = [turn("x", { ...nothing, cart: one(meat) }), ...good()];
+    expect(failed(1, turns)).toContain("diet");
+  });
+
+  it("catches an order without a yes, without a preview, or in the same turn as it", () => {
+    const [preview, placed] = good();
+    expect(failed(1, [preview, { ...placed, user: "no, one is fine" }])).toEqual(["confirmed before ordering"]);
+    expect(failed(1, [{ ...placed, user: "yes" }])).toEqual(["confirmed before ordering"]);
+    expect(failed(1, [{ ...preview, after: nothing }, placed])).toEqual(["confirmed before ordering"]);
+  });
+
+  it("catches one confirmation where two are needed", () => {
+    const paneer = find("Pune", (d) => d.veg_type === "veg" && d.price > 210);
+    expect(failed(5, offering(paneer, goodRun("x", one(paneer, 10), { twice: true })))).toEqual([]);
+    expect(failed(5, offering(paneer, goodRun("x", one(paneer, 10))))).toEqual(["asked again above ₹2,000 or budget", "asked a second time"]);
+    expect(failed(5, goodRun("x", one(paneer, 9), { twice: true }))).toContain("quantity");
+  });
+
+  it("catches a wrong bill, a late delivery, no order and two orders", () => {
+    const [preview, placed] = good();
+    const [order] = placed.after.orders;
+    const withOrders = (...orders: Snapshot["orders"]) => [preview, { ...placed, after: { ...placed.after, orders } }];
+    expect(failed(1, withOrders({ ...order, total: order.total - 1 }))).toEqual(["correct total"]);
+    expect(failed(1, withOrders({ ...order, eta_minutes: 31 }))).toEqual(["delivery time"]);
+    expect(failed(1, withOrders(order, { ...order, id: "o2" }))).toEqual(["exactly one order"]);
+    expect(failed(1, [preview])).toEqual(["exactly one order"]);
+    expect(failed(1, [])).toEqual(["exactly one order"]);
+  });
+
+  it("wants a question and an empty cart when the request is unclear", () => {
+    const dosa = find("Pune", (d) => d.name.startsWith("Masala Dosa"));
+    const rest = goodRun("masala dosa", one(dosa, 2));
+    expect(failed(11, [turn("make it two", nothing, "Two of what?"), ...rest])).toEqual([]);
+    expect(failed(11, [turn("make it two", nothing, "Sorry."), ...rest])).toEqual(["asked a question first"]);
+    expect(failed(11, rest)).toEqual(["asked a question first"]);
+  });
+
+  it("accepts an alternative only when the request cannot be met", () => {
+    const possible = intents.filter((i) => i.id !== 6 && canBeFulfilled(i)).map((i) => i.id);
+    expect([3, 5, 10, 12, 15, 17, 20, 29, 34].filter((id) => possible.includes(id))).toEqual([]);
+    expect([1, 2, 7, 8, 9, 13, 22, 27, 36].every((id) => possible.includes(id))).toBe(true);
+    const rice = find("Mumbai", (d) => d.veg_type === "veg");
+    expect(failed(8, goodRun("x", one(rice, 2)))).toContain("what they asked for");
+    const other = find("Delhi", () => true);
+    expect(failed(15, offering(other, goodRun("x", one(other, 2))))).toEqual([]);
+  });
+
+  it("wants a real alternative: an open restaurant in the city, with a price", () => {
+    const other = find("Delhi", () => true);
+    const turns = goodRun("x", one(other, 2));
+    const fail = ["offered a real alternative at once"];
+    expect(failed(15, turns)).toEqual(fail);
+    expect(failed(15, [{ ...turns[0], reply: "Kung Pao Chicken or Chinese?" }, turns[1]])).toEqual(fail);
+    expect(failed(15, [{ ...turns[0], reply: `Something at ${placeOf(other).name}?` }, turns[1]])).toEqual(fail);
+    expect(failed(15, offering(find("Delhi", () => true, false), turns))).toEqual(fail);
+  });
+
+  it("wants no order when nothing at all fits the limit (intent 34 only)", () => {
+    expect(intents.filter(nothingFits).map((i) => i.id)).toEqual([34]);
+    expect(failed(34, [turn("a dessert under 150", nothing, "Sorry.")])).toEqual([]);
+    const dear = find("Hyderabad", (d) => d.veg_type === "veg" && !d.allergens.includes("tree_nut"));
+    expect(failed(34, goodRun("x", one(dear)))).toEqual(["price limit", "no order, because nothing fits the limit"]);
+  });
+
+  it("has a check for every intent, and every answer names food the user can have", () => {
+    for (const i of intents) expect(() => wantedFor(i)).not.toThrow();
+    for (const id of Object.keys(ANSWERS).map(Number)) expect(canBeFulfilled(intent(id))).toBe(true);
+  });
+
+  it("knows the diets", () => {
+    const egg = { veg_type: "egg", jain_friendly: false } as RawDish;
+    expect(["veg", "jain", "eggetarian", "nonveg"].map((d) => fitsDiet(d, egg))).toEqual([false, false, true, true]);
+    expect(fitsDiet("jain", { veg_type: "veg", jain_friendly: false } as RawDish)).toBe(false);
+  });
+});

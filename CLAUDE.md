@@ -35,11 +35,16 @@ Check current docs for library APIs and the model name before using them.
 - Genie (src/genie) is an MCP client of our own /mcp with the user's token. It has no tools or rules of its own, only the order gate.
 - The order gate (src/genie/confirm.ts): place_order may use only the confirmation id in the message directly before a plain yes. The second confirmation needs its own yes. When in doubt it is not a yes.
 - Chat history is stored on the server. The client sends only its new text, never history or tool results.
+- place_order gets the approved confirmation id from code, once per turn, because models miscopy ids.
+- A preview of the same unchanged cart keeps the first yes (it returns a step-2 id).
+- Search saves exclude_allergens and max_total on the cart. If nothing matches it returns up to 3 alternatives, closest first.
+- Genie can raise max_total only to a number the user wrote or after a plain yes.
 - Nulls in Genie's tool calls are dropped, because max_total null would remove the user's limit.
 - All rate limits are in src/domain/rate-limit.ts and are counted in Postgres. The chat limit for all users per day caps the OpenAI bill.
 - The web app's token is in an HttpOnly, SameSite=Strict cookie. /mcp accepts only the Authorization header.
 - Every chat turn is logged in the turns table (tokens, latency, tool calls), without message text.
-- Evals judge success from the cart and order in the database, not from what the agent says.
+- Evals judge success from the cart and order in the database, not from what the agent says. The judge uses the raw data files, not our rules.
+- Evals run with a clock fixed at 20:00 IST on a throwaway PGlite. fixCtx in src/lib/http.ts is only for them.
 
 ## Deployment
 - Live: https://twiggy-genie-iota-ashen.vercel.app. A push to main deploys it. Functions run in cle1, next to the database in us-east-2.
@@ -47,6 +52,7 @@ Check current docs for library APIs and the model name before using them.
 - The live chat needs OPENAI_API_KEY on Vercel (production only). The author adds it.
 - Migrations are run by hand with `npm run db:migrate`, before merging to main.
 - Talk to Genie from the terminal with `npm run chat -- <intent id> [message]`, and print the turn log with `npm run turns`.
+- Run the evals with `npm run eval` (`--runs 3`, `--only 5,34`, `--rejudge`). Results are in evals/results. Never hide a bad round: list it in docs/NOTES.md.
 - Check a deployment with `npm run check:mcp -- <url>`, and double orders with `npm run check:race`.
 
 ## Data facts

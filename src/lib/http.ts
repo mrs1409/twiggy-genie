@@ -9,7 +9,13 @@ import { userFromToken } from "@/domain/users";
 type PublicArgs<P> = { ctx: Ctx; request: Request; params: P };
 type Args<P> = PublicArgs<P> & { user: User };
 
-export const makeCtx = (): Ctx => ({ db: getDb(), now: new Date() });
+let fixedCtx: Ctx | undefined;
+
+// For the eval script only: every request then uses this database and this clock.
+// It is a function call, not part of a request, so no client can reach it.
+export const fixCtx = (ctx: Ctx) => void (fixedCtx = ctx);
+
+export const makeCtx = (): Ctx => fixedCtx ?? { db: getDb(), now: new Date() };
 
 export function bearerToken(request: Request): string | null {
   return request.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1] ?? null;
@@ -89,7 +95,7 @@ export async function readBody(request: Request): Promise<never> {
   }
 }
 
-const NUMBERS = ["max_price", "min_rating", "max_eta_minutes", "min_spice", "max_spice", "limit"];
+const NUMBERS = ["max_price", "max_total", "min_rating", "max_eta_minutes", "min_spice", "max_spice", "limit"];
 
 // Query strings are all text, so convert the fields that are not. A bad value is
 // passed on as it is, for the schema to reject.

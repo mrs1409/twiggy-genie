@@ -18,6 +18,7 @@
     "check:race": "tsx --env-file=.env.local scripts/race-check.ts",
     "chat": "tsx scripts/chat.ts",
     "turns": "tsx --env-file=.env.local scripts/turns.ts",
+    "eval": "tsx --env-file=.env.local evals/run.ts",
     "check:mcp": "tsx scripts/mcp-check.ts"
   },
   "dependencies": {

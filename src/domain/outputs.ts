@@ -41,9 +41,12 @@ export const searchOutput = z.strictObject({
   ),
   total_restaurants: z.number().int(),
   hidden: z
-    .strictObject({ allergen: z.number().int(), diet: z.number().int(), closed: z.number().int() })
+    .strictObject({ allergen: z.number().int(), diet: z.number().int(), closed: z.number().int(), over_limit: z.number().int() })
     .describe("Matching dishes left out, by reason"),
   note: z.string().nullable().describe("Why nothing was found"),
+  alternatives: z
+    .array(dish.extend({ restaurant: z.strictObject({ id: z.string(), name: z.string(), cuisine: z.string() }) }))
+    .describe("If nothing was found: other dishes that are open, safe for the user and within the stated limit"),
 });
 
 export const menuOutput = z.strictObject({

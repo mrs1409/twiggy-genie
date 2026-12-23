@@ -43,7 +43,7 @@ export function buildMcpServer(ctx: Ctx, user: User): McpServer {
         "Find open restaurants in the user's city, each with its best matching dishes. Only returns dishes that fit the user's diet and allergens. If nothing is found, `note` says why.",
       inputSchema: inputs.searchInput,
       outputSchema: outputs.searchOutput,
-      annotations: changesCart, // it remembers exclude_allergens
+      annotations: changesCart, // it remembers exclude_allergens and max_total
     },
     (input) => toolResult(() => searchRestaurants(ctx, user, input)),
   );

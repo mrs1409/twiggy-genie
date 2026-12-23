@@ -15,6 +15,13 @@ export function isYes(message: string): boolean {
   return words.some((w) => AGREE.has(w)) && words.every((w) => AGREE.has(w) || FILLER.has(w));
 }
 
+// Genie may lower a price limit, but raise it only to a number the user has just
+// written, or after a plain yes. Otherwise the old limit stays.
+export function mayRaiseLimit(message: string, limit: number): boolean {
+  const numbers: string[] = message.replace(/(\d),(?=\d)/g, "$1").match(/\d+/g) ?? [];
+  return isYes(message) || numbers.includes(String(limit));
+}
+
 // The confirmation id that the last message of the history left open, if any. Both
 // a preview and a "please confirm once more" leave one open.
 function openConfirmation(history: UIMessage[]): string | null {

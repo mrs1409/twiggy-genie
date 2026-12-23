@@ -1,0 +1,100 @@
+# Twiggy Genie
+
+Order food by chatting. Twiggy is a small food delivery backend, an MCP server that any AI assistant can use, and Genie, a
+web agent that orders through the same MCP tools. Built for India AI Open 2026 (AI Engineer, Build).
+
+- **Live app:** https://twiggy-genie-iota-ashen.vercel.app (sign up with an email, or use a test token below)
+- **MCP endpoint:** `https://twiggy-genie-iota-ashen.vercel.app/mcp` (Streamable HTTP, bearer token)
+- **How it works and why:** [ARCHITECTURE.md](ARCHITECTURE.md)
+
+## Get a test token
+
+```bash
+curl -X POST https://twiggy-genie-iota-ashen.vercel.app/api/eval/token \
+  -H "content-type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+This makes a new user with that profile and returns `{"token": "..."}`. Send it to `/mcp` as `Authorization: Bearer <token>`.
+`diet` is veg, jain, eggetarian or nonveg. `city` is Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune. `budget` is optional.
+
+To try the tools by hand, run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, and enter the endpoint and the
+token.
+
+## The tools
+
+| Tool | What it does |
+|---|---|
+| `search_restaurants` | Open restaurants with dishes that fit the user. If nothing fits, says why and offers alternatives |
+| `get_menu` | The full menu, with the reason for each dish the user cannot have |
+| `add_to_cart` | Adds, sets a quantity (0 removes), or switches restaurant |
+| `view_cart` | The cart, its total and any problems |
+| `preview_order` | Checks everything again and returns a confirmation id |
+| `place_order` | Needs that id. Above ₹2,000 or the user's budget it returns a second id, and only that one orders |
+| `track_order`, `cancel_order` | Live status. Cancelling works until the kitchen starts |
+
+Search remembers `exclude_allergens` and `max_total` for the whole order. In Bengaluru, Delhi and Pune every restaurant is
+closed from 23:00 to 10:00 IST, and search says so.
+
+## Eval results
+
+All 40 sample intents, end to end, three times with the final version (23 Dec 2026, gpt-6-luna):
+
+| | First run | Final, run 1 | Final, run 2 | Final, run 3 |
+|---|---|---|---|---|
+| Task success | 37 of 40 | 40 of 40 | 40 of 40 | 40 of 40 |
+| Constraint violations | 1 | 0 | 0 | 0 |
+| Failed model calls | 0 | 0 | 0 | 0 |
+| Tool calls per intent | 4.7 | 4.2 | 4.2 | 4.2 |
+| Latency per message, median | 2.1 s | 1.5 s | 1.6 s | 2.0 s |
+| Latency per message, 95th percentile | 5.5 s | 4.2 s | 3.6 s | 4.4 s |
+| Cost per intent | $0.0011 | $0.0009 | $0.0006 | $0.0005 |
+
+**Read these with care:**
+
+- We fixed Genie using failures from these same 40 intents, so 100% here does not mean 100% on new requests. There were
+  several rounds in between, with 37 to 40 of 40. [docs/NOTES.md](docs/NOTES.md) lists them all.
+- We also corrected the judge three times and made it stricter once. The first run is shown as the final judge scores it.
+- The simulated user is simple: it says yes to a preview, picks "the first one", or answers a question with a dish.
+- The database runs inside the eval, so latency is almost only the model. The live app adds a little for each tool call.
+- Cost is an upper bound: all input that did not come from the cache is priced as a cache write.
+
+**How an intent is judged.** After every message the script reads the cart, confirmations and orders from the database and
+compares them with the raw dataset files, not with the app's own rules. Diet, allergens, price limit, open restaurant,
+confirmation, and second confirmation must hold after every message, not only at the end. Then: one order, the right dish,
+quantity and total. Two checks read Genie's words: that it asked a question when the request was unclear, and that it named
+a real restaurant with a price when the request could not be met. An error or a timeout counts as a failure.
+
+**Every transcript** is in [evals/results](evals/results), with the database rows after each message and the result of each
+check: [first run](evals/results/baseline.md), [run 1](evals/results/run-1.md), [run 2](evals/results/run-2.md),
+[run 3](evals/results/run-3.md).
+
+```bash
+npm run eval                  # all 40, once: about a minute and 3 US cents
+npm run eval -- --runs 3
+npm run eval -- --only 5,34   # prints the transcripts and saves nothing
+npm run eval -- --rejudge     # judges the saved conversations again, without calling the model
+```
+
+The clock is fixed at 20:00 IST, when every restaurant that takes orders is open. The eval uses a throwaway Postgres inside
+the process and never touches the live database.
+
+## Run it yourself
+
+Needs Node 22 or newer, a Postgres database and an OpenAI key.
+
+```bash
+npm install
+cp .env.example .env.local    # then fill in DATABASE_URL and OPENAI_API_KEY
+npm run db:migrate
+npm run db:seed
+npm run dev                   # http://localhost:3000
+```
+
+| Command | What it does |
+|---|---|
+| `npm test` | All tests, on a real Postgres inside the test process. No keys needed |
+| `npm run chat -- 1` | Talk to Genie from the terminal as the user of intent 1; add a message in quotes to go on |
+| `npm run turns` | The latest chat turns: tokens, latency, tool calls |
+| `npm run check:mcp -- <url>` | Checks a deployment with a real MCP client |
+| `npm run check:race` | Checks that one confirmation cannot order twice, even with simultaneous requests |

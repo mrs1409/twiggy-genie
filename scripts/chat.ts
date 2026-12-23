@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseJsonEventStream, readUIMessageStream, uiMessageChunkSchema, type UIMessage } from "ai";
 import intents from "../data/intents.json";
+import { describeReply } from "./format";
 
 const url = process.env.CHAT_URL ?? "http://localhost:3000";
 const [id, reply] = process.argv.slice(2);
@@ -36,23 +37,5 @@ let message: UIMessage | undefined;
 for await (const latest of readUIMessageStream({ stream: chunks })) message = latest;
 
 console.log(`\nUSER   ${text}`);
-for (const part of message?.parts ?? []) {
-  if (part.type === "text") console.log(`GENIE  ${part.text}`);
-  if (part.type === "dynamic-tool") console.log(`  ${part.toolName} ${JSON.stringify(part.input)}\n    -> ${summary(part.output)}`);
-}
+for (const line of describeReply(message)) console.log(line);
 console.log(`       (${((Date.now() - started) / 1000).toFixed(1)} s)`);
-
-function summary(output: any): string {
-  if (!output) return "no result";
-  if (output.isError) return output.content[0].text;
-  if (output.restaurants) {
-    const found = output.restaurants.map((r: any) => `${r.name}: ${r.dishes.map((d: any) => `${d.name} ₹${d.price}`).join(", ")}`);
-    return output.note ?? found.join(" | ");
-  }
-  if (output.dishes) return `${output.dishes.length} dishes at ${output.restaurant.name}`;
-  if (output.result === "second_confirmation_required") return `NOT ORDERED, second confirmation: ${output.message}`;
-  const order = output.order ?? output;
-  const items = order.items.map((i: any) => `${i.quantity} x ${i.name}`).join(", ") || "empty";
-  const notes = order.items.map((i: any) => (i.note ? ` [${i.note}]` : "")).join("");
-  return `${order.status ?? (output.confirmation_id ? "preview" : "cart")}: ${items}, ₹${order.total}, ${order.eta_minutes ?? "-"} min${notes}`;
-}

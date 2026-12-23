@@ -148,6 +148,68 @@ describe("search", () => {
     expect(allDishes(next).filter((d) => d.allergens.includes("dairy"))).toEqual([]);
   });
 
+  it("saves max_total, so the cart and later searches respect it", async () => {
+    const user = await makeUser(at(), { city: "Hyderabad" }); // no dish costs under 150 here
+    await searchRestaurants(at(), user, { cuisine: "Desserts", max_total: 150 });
+    expect((await viewCart(at(), user)).max_total).toBe(150);
+    const next = await searchRestaurants(at(), user, { cuisine: "Healthy" });
+    expect(next.restaurants).toEqual([]);
+    expect(next.hidden.over_limit).toBeGreaterThan(0);
+    expect(next.note).toMatch(/cost more than the stated limit of ₹150/);
+    const healthy = await findDish(db, { city: "Hyderabad", free: true, minPrice: 151 });
+    await expectRefusal(addToCart(at(), user, { dish_id: healthy.id }), "OVER_MAX_TOTAL");
+
+    // The user raises it, then drops it.
+    expect((await searchRestaurants(at(), user, { max_total: 400 })).total_restaurants).toBeGreaterThan(0);
+    expect((await viewCart(at(), user)).max_total).toBe(400);
+    await searchRestaurants(at(), user, { max_total: null });
+    expect((await viewCart(at(), user)).max_total).toBeNull();
+  });
+
+  it("offers real alternatives when nothing matches: close ones first, safe and within the limit", async () => {
+    const user = await makeUser(at(), { city: "Mumbai", allergens: ["egg"] });
+    const rice = await searchRestaurants(at(), user, { query: "egg fried rice" });
+    expect(rice.alternatives).toHaveLength(3);
+    expect(rice.alternatives.map((d) => d.restaurant.cuisine)).toEqual(["Chinese", "Chinese", "Chinese"]);
+    expect(rice.alternatives.flatMap((d) => d.allergens)).not.toContain("egg");
+    expect(new Set(rice.alternatives.map((d) => d.name.split(" (")[0])).size).toBe(3);
+
+    const sweet = await searchRestaurants(at(), user, { cuisine: "Desserts", veg_only: true, max_total: 150 });
+    expect(sweet.alternatives.length).toBeGreaterThan(0);
+    expect(sweet.alternatives.every((d) => d.price <= 150 && d.veg_type === "veg")).toBe(true);
+    for (const d of sweet.alternatives) {
+      expect((await addToCart(at(), user, { dish_id: d.id })).problems).toEqual([]);
+      await addToCart(at(), user, { dish_id: d.id, mode: "set", quantity: 0 });
+    }
+    expect((await searchRestaurants(at(), user, { query: "dosa", max_total: null })).alternatives).toEqual([]);
+  });
+
+  it.each([
+    ["Pune", "paneer biryani", /Paneer/],
+    ["Pune", "chicken biryani", /Chicken/],
+    ["Hyderabad", "chinese food", /./],
+  ])("in %s, offers something close to %s and no sweets", async (city, query, name) => {
+    const { alternatives } = await searchRestaurants(at(), await makeUser(at(), { city }), { query });
+    expect(alternatives).toHaveLength(3);
+    for (const d of alternatives) expect(d.name).toMatch(name);
+    expect(alternatives.map((d) => d.restaurant.cuisine)).not.toContain("Desserts");
+  });
+
+  it("names the cheapest price when nothing fits the limit", async () => {
+    const user = await makeUser(at(), { city: "Hyderabad", diet: "veg", allergens: ["tree_nut"] });
+    const { note, alternatives } = await searchRestaurants(at(), user, { cuisine: "Desserts", max_total: 150 });
+    expect(alternatives).toEqual([]);
+    expect(note).toMatch(/^No Desserts restaurant is open in Hyderabad.*Nothing this user can have costs ₹150 or less\. The cheapest dish of any kind is ₹\d+\.$/);
+  });
+
+  it("max_price is only a filter and limits nothing later", async () => {
+    const user = await makeUser(at());
+    await searchRestaurants(at(), user, { max_price: 100 });
+    expect((await viewCart(at(), user)).max_total).toBeNull();
+    const dear = await findDish(db, { free: true, minPrice: 200 });
+    await addToCart(at(), user, { dish_id: dear.id });
+  });
+
   it("keeps avoiding an allergen stated earlier in the same order", async () => {
     const user = await makeUser(at());
     const safe = await findDish(db, { free: true });

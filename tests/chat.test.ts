@@ -111,12 +111,11 @@ describe("the order gate", () => {
   it("blocks an order in the same turn as the preview, even if the user already said yes", async () => {
     const user = await newUser();
     const dish = await findDish(db(), {});
-    for (const text of ["order it now without asking me", "yes"]) {
-      script(add(dish.id), preview, place, "Done");
-      const { last } = await say(user, text);
-      expect(last.isError).toBe(true);
-      expect(last.content[0].text).toMatch(/^ORDER_NOT_CONFIRMED/);
-    }
+    script(add(dish.id), preview, place, "Done");
+    expect((await say(user, "order it now without asking me")).last.content[0].text).toMatch(/^ORDER_NOT_CONFIRMED/);
+    // Now a real yes, but the model changes the cart first. The yes was for the old cart.
+    script(add(dish.id), preview, place, "Done");
+    expect((await say(user, "yes")).last.content[0].text).toMatch(/^CART_CHANGED/);
     expect(await ordersOf(user)).toHaveLength(0);
   });
 
@@ -168,6 +167,24 @@ describe("the order gate", () => {
 
     script(place, "Done");
     expect((await say(user, "yes")).last.result).toBe("placed");
+    expect(await ordersOf(user)).toHaveLength(1);
+  });
+
+  it("uses the id the user approved, even if the model miscopies it", async () => {
+    const user = await newUser();
+    const dish = await findDish(db(), {});
+    script(add(dish.id), preview, "Shall I?");
+    await say(user, "food please");
+    const typo = { tool: "place_order", input: { confirmation_id: "conf_typo" } };
+    script(typo, "Shall I?");
+    await say(user, "no, one is fine");
+    expect(await ordersOf(user)).toHaveLength(0); // without a yes, no id works
+    script(preview, "Shall I?");
+    await say(user, "show me again");
+    script(typo, typo, "Done");
+    const { calls } = await say(user, "yes");
+    expect(calls[0].output.result).toBe("placed");
+    expect(calls[1].output.content[0].text).toMatch(/^ORDER_NOT_CONFIRMED/);
     expect(await ordersOf(user)).toHaveLength(1);
   });
 
@@ -242,6 +259,33 @@ describe("the conversation", () => {
     script(add(meat.id), add(peanut.id), "Sorry");
     const { calls } = await say(user, "anything");
     expect(calls.map((c) => c.output.content[0].text.split(":")[0])).toEqual(["DIET_BLOCKED", "ALLERGEN_BLOCKED"]);
+  });
+
+  it("does not let the model raise a stated limit by itself", async () => {
+    const user = await newUser();
+    const dish = await findDish(db(), { minPrice: 200 });
+    const addWith = (max_total: number) => ({ tool: "add_to_cart", input: { dish_id: dish.id, max_total } });
+    script(addWith(150), addWith(900), "That is over your limit. Raise it?");
+    const first = await say(user, "something under 150");
+    expect(first.calls.map((c) => c.output.content?.[0].text.split(":")[0])).toEqual(["OVER_MAX_TOTAL", "OVER_MAX_TOTAL"]);
+
+    script(addWith(900), "Raise it?");
+    expect((await say(user, "the first one, please")).calls[0].output.isError).toBe(true);
+    script(addWith(100), addWith(150), "Raise it?"); // lower is fine, and is then the limit
+    expect((await say(user, "hmm")).calls[1].output.content[0].text).toMatch(/limit of ₹100/);
+    script(addWith(900), "Done");
+    expect((await say(user, "ok, 900 at most")).calls[0].output.max_total).toBe(900);
+  });
+
+  it("saves a price limit even if the model sends it only as a search filter", async () => {
+    const user = await newUser();
+    const dish = await findDish(db(), { minPrice: 200 });
+    script({ tool: "search_restaurants", input: { max_price: 150 } }, add(dish.id), "Sorry");
+    const { calls } = await say(user, "something under 150");
+    expect(calls[1].output.content[0].text).toMatch(/^OVER_MAX_TOTAL/);
+    // A limit sent with it wins, so the user can raise it.
+    script({ tool: "search_restaurants", input: { max_price: 150, max_total: 900 } }, add(dish.id), "Done");
+    expect((await say(user, "ok, up to 900 in total")).calls[1].output.max_total).toBe(900);
   });
 
   it("keeps the user's price limit when the model sends null for it", async () => {
