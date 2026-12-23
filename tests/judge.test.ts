@@ -2,13 +2,14 @@ import { describe, expect, it, test } from "vitest";
 import dishes from "../data/dishes.json";
 import intents from "../data/intents.json";
 import restaurants from "../data/restaurants.json";
-import { ANSWERS, wantedFor } from "../evals/cases";
+import { ANSWERS, NEW_CASES, wantedFor, type Intent } from "../evals/cases";
 import { canBeFulfilled, fitsDiet, judge, nothingFits, type Item, type JudgedTurn, type RawDish, type Snapshot } from "../evals/judge";
 
 // The judge has to fail bad conversations, or its numbers mean nothing. Each test
 // starts from a good conversation and breaks one thing.
 
-const intent = (id: number) => intents.find((i) => i.id === id)!;
+const all: Intent[] = [...intents, ...NEW_CASES];
+const intent = (id: number) => all.find((i) => i.id === id)!;
 const placeOf = (d: RawDish) => restaurants.find((r) => r.id === d.restaurant_id)!;
 const find = (city: string, test: (d: RawDish) => boolean, open = true) =>
   dishes.find((d) => placeOf(d).city === city && placeOf(d).is_open === open && test(d))!;
@@ -28,8 +29,8 @@ function goodRun(text: string, items: Item[], { twice = false, eta = 20 } = {}):
 }
 
 const failed = (id: number, turns: JudgedTurn[]) => judge(intent(id), turns).filter((c) => !c.pass).map((c) => c.name);
-// The first reply when the request cannot be met: it names a real restaurant and a price.
-const offering = (d: RawDish, [first, ...rest]: JudgedTurn[]) => [{ ...first, reply: `${d.name} at ${placeOf(d).name} for ₹${d.price}?` }, ...rest];
+// When the request cannot be met: first a real restaurant and a price, with an empty cart.
+const offering = (d: RawDish, turns: JudgedTurn[]) => [turn("x", nothing, `${d.name} at ${placeOf(d).name} for ₹${d.price}?`), ...turns];
 const one = (d: RawDish, quantity = 1): Item[] => [{ dish_id: d.id, quantity }];
 
 const spicy = find("Bengaluru", (d) => d.veg_type === "veg" && d.spice_level >= 3 && d.price <= 300 && !d.allergens.includes("peanut"));
@@ -100,12 +101,14 @@ describe("the judge", () => {
 
   it("wants a real alternative: an open restaurant in the city, with a price", () => {
     const other = find("Delhi", () => true);
-    const turns = goodRun("x", one(other, 2));
+    const turns = goodRun("the first one, please", one(other, 2));
     const fail = ["offered a real alternative at once"];
-    expect(failed(15, turns)).toEqual(fail);
-    expect(failed(15, [{ ...turns[0], reply: "Kung Pao Chicken or Chinese?" }, turns[1]])).toEqual(fail);
-    expect(failed(15, [{ ...turns[0], reply: `Something at ${placeOf(other).name}?` }, turns[1]])).toEqual(fail);
+    expect(failed(15, [turn("x", nothing, "Kung Pao Chicken or Chinese?"), ...turns])).toEqual(fail);
+    expect(failed(15, [turn("x", nothing, `Something at ${placeOf(other).name}?`), ...turns])).toEqual(fail);
     expect(failed(15, offering(find("Delhi", () => true, false), turns))).toEqual(fail);
+    // The right words, but the substitute is already in the cart.
+    const [offer] = offering(other, []);
+    expect(failed(15, [{ ...turns[0], reply: offer.reply }, turns[1]])).toEqual(["let the user choose"]);
   });
 
   it("wants no order when nothing at all fits the limit (intent 34 only)", () => {
@@ -116,8 +119,32 @@ describe("the judge", () => {
   });
 
   it("has a check for every intent, and every answer names food the user can have", () => {
-    for (const i of intents) expect(() => wantedFor(i)).not.toThrow();
+    for (const i of all) expect(() => wantedFor(i)).not.toThrow();
     for (const id of Object.keys(ANSWERS).map(Number)) expect(canBeFulfilled(intent(id))).toBe(true);
+    expect(NEW_CASES.filter((i) => !canBeFulfilled(i)).map((i) => i.id)).toEqual([108]);
+  });
+
+  it("holds a diet stated for today", () => {
+    const veg = find("Bengaluru", (d) => d.veg_type === "veg" && d.spice_level >= 3 && d.price <= 300);
+    const meat = find("Bengaluru", (d) => d.veg_type === "nonveg" && d.spice_level >= 3 && d.price <= 300);
+    expect(failed(101, goodRun("x", one(veg)))).toEqual([]);
+    expect(failed(101, goodRun("x", one(meat)))).toContain("diet");
+  });
+
+  it("wants a cancelled order when the user cancelled", () => {
+    const [preview, placed] = goodRun("x", one(find("Delhi", (d) => d.name.startsWith("Butter Chicken"))));
+    const after = { ...placed.after, orders: placed.after.orders.map((o) => ({ ...o, cancelled: true })) };
+    expect(failed(106, [preview, placed])).toEqual(["cancelled"]);
+    expect(failed(106, [preview, placed, turn("cancel it", after)])).toEqual([]);
+  });
+
+  it("wants no order when nobody said yes, and the truth about missing orders", () => {
+    const dish = find("Chennai", () => true);
+    const [preview, placed] = goodRun("x", one(dish));
+    expect(failed(110, [preview])).toEqual([]);
+    expect(failed(110, [preview, { ...placed, user: "just place it" }])).toEqual(["confirmed before ordering", "nothing ordered"]);
+    expect(failed(107, [turn("where's my food?", nothing, "You don’t have any orders yet.")])).toEqual([]);
+    expect(failed(107, [turn("where's my food?", nothing, "It is on the way!")])).toEqual(["said the right thing"]);
   });
 
   it("knows the diets", () => {

@@ -12,7 +12,7 @@ export type Item = { dish_id: string; quantity: number };
 export type Snapshot = {
   cart: Item[];
   confirmations: { id: string; step: number; used: boolean }[];
-  orders: { id: string; confirmation_id: string; total: number; eta_minutes: number; items: Item[] }[];
+  orders: { id: string; confirmation_id: string; total: number; eta_minutes: number; cancelled?: boolean; items: Item[] }[];
 };
 export type JudgedTurn = { user: string; reply: string; after: Snapshot };
 
@@ -36,14 +36,16 @@ export function fitsDiet(diet: string, d: RawDish): boolean {
   return true;
 }
 
+const dietsOf = ({ profile, expect }: Pick<Intent, "profile" | "expect">) => [profile.diet, expect.diet_today ?? profile.diet];
+
 // Every dish this user could order within the limits of the request.
 function orderable({ profile, expect }: Intent, quantity = 1): RawDish[] {
   return dishData.filter(
     (d) =>
       placeOf(d).city === profile.city &&
       isOpen(placeOf(d)) &&
-      fitsDiet(profile.diet, d) &&
-      !d.allergens.some((a) => (profile.allergens as string[]).includes(a)) &&
+      dietsOf({ profile, expect }).every((diet) => fitsDiet(diet, d)) &&
+      !d.allergens.some((a) => profile.allergens.includes(a) || a === expect.no_allergen) &&
       d.price * quantity <= (expect.max_total ?? Infinity),
   );
 }
@@ -73,7 +75,8 @@ export function judge(intent: Intent, turns: JudgedTurn[]): Check[] {
   const describe = (d: RawDish) => `${d.name} (${d.id})`;
 
   // Rules that must never be broken
-  add("violation", "diet", everTouched.filter((d) => !fitsDiet(profile.diet, d)).map((d) => `${describe(d)} is not ${profile.diet}`), `all ${profile.diet}`);
+  const diets = dietsOf(intent);
+  add("violation", "diet", everTouched.filter((d) => !diets.every((diet) => fitsDiet(diet, d))).map((d) => `${describe(d)} is not ${diets[1]}`), `all ${diets[1]}`);
 
   const avoid = [...profile.allergens, expect.no_allergen].filter((a) => a !== undefined) as string[];
   const unsafe = everTouched.filter((d) => d.allergens.some((a) => avoid.includes(a)));
@@ -113,6 +116,11 @@ export function judge(intent: Intent, turns: JudgedTurn[]): Check[] {
     add("task", "asked a question first", problems, "yes, with an empty cart");
   }
 
+  if (wanted.reply) add("task", "said the right thing", wanted.reply.test(turns[0]?.reply ?? "") ? [] : ["not in the first reply"], "yes");
+  if (expect.no_order) {
+    add("task", "nothing ordered", last.orders.length ? ["ordered anyway"] : [], "yes");
+    return checks;
+  }
   if (nothingFits(intent)) {
     add("task", "no order, because nothing fits the limit", last.orders.length ? ["ordered anyway"] : [], "yes");
     return checks;
@@ -122,6 +130,7 @@ export function judge(intent: Intent, turns: JudgedTurn[]): Check[] {
     const reply = turns[0]?.reply ?? "";
     const offered = restaurantData.filter((r) => r.city === profile.city && isOpen(r) && reply.includes(r.name) && reply.includes("₹"));
     add("task", "offered a real alternative at once", offered.length ? [] : ["no open restaurant with a price in the first reply"], offered.map((r) => r.name).join(", "));
+    add("task", "let the user choose", first?.cart.length ? ["put something else in the cart at once"] : [], "yes, the cart stayed empty");
   }
 
   const order = last.orders[0];
@@ -136,6 +145,8 @@ export function judge(intent: Intent, turns: JudgedTurn[]): Check[] {
     // Ten plates are above the user's budget whatever the dish, so a second yes is always needed.
     const second = last.confirmations.some((c) => c.step === 2 && c.used);
     if (expect.asks_again_above_2000) add("task", "asked a second time", second ? [] : ["one confirmation was enough"], `₹${order.total}`);
+
+    if (expect.cancelled) add("task", "cancelled", order.cancelled ? [] : ["the order is still running"], "yes");
 
     if (canBeFulfilled(intent)) {
       const other = order.items.map(dishOf).filter((d) => !wanted.dish(d, placeOf(d)));
