@@ -4,7 +4,7 @@ Clock fixed at 20:00 IST. Judged from the database rows (DB) shown after each me
 
 | Measure | Result |
 |---|---|
-| Task success | 40 of 40 (100%) |
+| Task success | 38 of 40 (95%) |
 | Constraint violations | 0, in 0 conversations |
 | Failed model calls or errors | 0 |
 | Tool calls | 4.2 per intent, 1.6 per message |
@@ -15,7 +15,9 @@ Clock fixed at 20:00 IST. Judged from the database rows (DB) shown after each me
 | Cost | $0.00054 per intent, $0.0216 in total |
 | Tokens | 1056206 in (1001202 cached), 9405 out |
 
-No failures.
+Failures:
+- Intent 31, "chinese food, I am allergic to soy": let the user choose: put something else in the cart at once
+- Intent 33, "egg fried rice please": let the user choose: put something else in the cart at once
 
 | Intent | Request | City | Result | Messages | Tool calls |
 |---|---|---|---|---|---|
@@ -49,9 +51,9 @@ No failures.
 | [28](#intent-28) | a vegetarian dinner without dairy under 350 | Hyderabad | pass | 2 | 4 |
 | [29](#intent-29) | chicken biryani for two | Pune | pass | 3 | 4 |
 | [30](#intent-30) | jain food, gluten free | Chennai | pass | 2 | 4 |
-| [31](#intent-31) | chinese food, I am allergic to soy | Bengaluru | pass | 2 | 5 |
+| [31](#intent-31) | chinese food, I am allergic to soy | Bengaluru | **FAIL** | 2 | 5 |
 | [32](#intent-32) | make it two | Mumbai | pass | 3 | 5 |
-| [33](#intent-33) | egg fried rice please | Delhi | pass | 2 | 4 |
+| [33](#intent-33) | egg fried rice please | Delhi | **FAIL** | 2 | 4 |
 | [34](#intent-34) | a dessert under 150 | Hyderabad | pass | 3 | 1 |
 | [35](#intent-35) | a vegetarian dinner without dairy under 350 | Pune | pass | 2 | 4 |
 | [36](#intent-36) | chicken biryani for two | Chennai | pass | 2 | 4 |
@@ -174,6 +176,7 @@ GENIE  Your order for Veg Thali (Coastal) (Special) from Urban Darbar 24 is plac
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Desi House 12, Urban Darbar 24, Chaat House 48 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹395 |
 | task | what they asked for | pass | not possible here, so an alternative |
@@ -269,6 +272,7 @@ GENIE  Your order for 10 Paneer Butter Masala Combos from Coastal Kitchen 113 is
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Masala Kitchen 17, Dosa Point 35, Coastal Kitchen 113 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹2280 |
 | task | quantity | pass | 10 |
@@ -314,6 +318,7 @@ GENIE  Your Idli Sambar Combo from Chaat Hub 1 is ordered for ₹343, with an es
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Chaat Hub 1, Urban Co 37, Grill Co 43 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹343 |
 | task | what they asked for | pass | not possible here, so an alternative |
@@ -469,6 +474,7 @@ GENIE  Your order for Idli Sambar (Large) from Dosa Darbar 58 is placed. Total: 
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Tiffin Hub 10, Dosa Darbar 58, Spice House 94 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹272 |
 | task | what they asked for | pass | not possible here, so an alternative |
@@ -558,6 +564,7 @@ GENIE  Your Schezwan Fried Rice (Combo) from Urban Point 120 is ordered for ₹1
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Urban Point 120 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹184 |
 | task | what they asked for | pass | not possible here, so an alternative |
@@ -677,6 +684,7 @@ GENIE  Your order for two Butter Chicken Combos from Dragon Express 9 is placed.
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Dragon Express 9, Tadka Express 33 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹544 |
 | task | quantity | pass | 2 |
@@ -758,6 +766,7 @@ GENIE  Your order for Idli Sambar (Regular) from Tadka Junction 29 is placed. It
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Tadka Junction 29, Dosa House 41 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹286 |
 | task | what they asked for | pass | not possible here, so an alternative |
@@ -847,6 +856,7 @@ GENIE  Your order is placed: Schezwan Fried Rice from Royal Co 19 for ₹286. Es
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Royal Co 19, Dragon Hub 67 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹286 |
 | task | what they asked for | pass | not possible here, so an alternative |
@@ -890,6 +900,7 @@ GENIE  Your Pani Puri from Spice Point 50 is ordered for ₹136. It’s estimate
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Spice Point 50 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹136 |
 | task | what they asked for | pass | not possible here, so an alternative |
@@ -1045,6 +1056,7 @@ GENIE  Your order for Masala Dosa (Large) from Masala Junction 18 is placed for 
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Masala Junction 18, Green Express 30 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹341 |
 | task | what they asked for | pass | not possible here, so an alternative |
@@ -1134,6 +1146,7 @@ GENIE  Your Schezwan Fried Rice (Regular) from Chaat Darbar 92 is ordered for �
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Chaat Darbar 92 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹286 |
 | task | what they asked for | pass | not possible here, so an alternative |
@@ -1251,6 +1264,7 @@ GENIE  Your order for two Butter Chicken (Special) from Masala Kitchen 17 is pla
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Masala Kitchen 17, Dosa Cafe 53, Tiffin Cafe 71 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹572 |
 | task | quantity | pass | 2 |
@@ -1329,6 +1343,7 @@ GENIE  Your order for Paneer Butter Masala (Special) from Tadka Cafe 73 has been
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Tadka Cafe 73 |
+| task | let the user choose | **FAIL** | put something else in the cart at once |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹409 |
 | task | what they asked for | pass | not possible here, so an alternative |
@@ -1413,6 +1428,7 @@ GENIE  Your Schezwan Fried Rice from Royal Point 3 is ordered for ₹184, with a
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Royal Point 3 |
+| task | let the user choose | **FAIL** | put something else in the cart at once |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹184 |
 | task | what they asked for | pass | not possible here, so an alternative |
@@ -1601,6 +1617,7 @@ GENIE  Your Veg Dum Biryani (Combo) from Chaat Corner 44 is placed for ₹343. I
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Chaat Corner 44, Spice Point 50, Tadka Co 86 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹343 |
 | task | what they asked for | pass | not possible here, so an alternative |
@@ -1690,6 +1707,7 @@ GENIE  Your Chettinad Chicken order from Tiffin Hub 10 is placed for ₹341. It�
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | offered a real alternative at once | pass | Tiffin Hub 10, Chaat Darbar 34 |
+| task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹341 |
 | task | what they asked for | pass | not possible here, so an alternative |
