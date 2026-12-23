@@ -93,6 +93,8 @@ export function transcripts(all: Conversation[]): string {
       `## Intent ${c.intent.id}`,
       "",
       `Profile \`${JSON.stringify(c.intent.profile)}\`, expect \`${JSON.stringify(c.intent.expect)}\``,
+      ...(c.intent.at ? ["", `Clock: ${c.intent.at} IST`] : []),
+      ...(c.intent.past ?? []).flatMap((p) => ["", `Ordered before, ${p.days_ago.join(", ")} days ago: ${describeItems([p])}`]),
       "",
       "```text",
       ...messages.slice(0, -1),

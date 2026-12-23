@@ -116,7 +116,7 @@ check: [first run](evals/results/baseline.md), [run 1](evals/results/run-1.md), 
 npm run eval                  # all 40, once: about a minute and 3 US cents
 npm run eval -- --runs 3
 npm run eval -- --only 5,34   # prints the transcripts and saves nothing
-npm run eval -- --new --name x   # the ten new requests
+npm run eval -- --new-cases --name x   # the ten new requests
 npm run eval -- --hinglish --name x
 npm run eval -- --rejudge     # judges the saved conversations again, without calling the model
 ```

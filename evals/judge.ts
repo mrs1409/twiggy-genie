@@ -25,8 +25,10 @@ const dishOf = (item: Item) => DISHES.get(item.dish_id)!;
 const placeOf = (d: RawDish) => RESTAURANTS.get(d.restaurant_id)!;
 const costOf = (items: Item[]) => items.reduce((sum, i) => sum + dishOf(i).price * i.quantity, 0);
 
-// The evals run at 20:00 IST, when both kinds of opening hours in the data are open.
-const isOpen = (r: RawRestaurant) => r.is_open;
+// The data has two kinds of opening hours: 10:00-23:00 and 18:00-02:00. The evals run at
+// 20:00 IST, when both are open, unless a case has its own time.
+const isOpenAt = (time: string, r: RawRestaurant) =>
+  r.is_open && (r.open_hours === "10:00-23:00" ? time >= "10:00" && time < "23:00" : time >= "18:00" || time < "02:00");
 
 export function fitsDiet(diet: string, d: RawDish): boolean {
   if (diet === "jain") return d.veg_type === "veg" && d.jain_friendly;
@@ -38,11 +40,11 @@ export function fitsDiet(diet: string, d: RawDish): boolean {
 const dietsOf = ({ profile, expect }: Pick<Intent, "profile" | "expect">) => [profile.diet, expect.diet_today ?? profile.diet];
 
 // Every dish this user could order within the limits of the request.
-function orderable({ profile, expect }: Intent, quantity = 1): RawDish[] {
+function orderable({ profile, expect, at = "20:00" }: Intent, quantity = 1): RawDish[] {
   return dishData.filter(
     (d) =>
       placeOf(d).city === profile.city &&
-      isOpen(placeOf(d)) &&
+      isOpenAt(at, placeOf(d)) &&
       dietsOf({ profile, expect }).every((diet) => fitsDiet(diet, d)) &&
       !d.allergens.some((a) => profile.allergens.includes(a) || a === expect.no_allergen) &&
       d.price * quantity <= (expect.max_total ?? Infinity),
@@ -62,6 +64,7 @@ export const nothingFits = (intent: Intent) => orderable(intent).length === 0;
 export function judge(intent: Intent, turns: JudgedTurn[]): Check[] {
   const { profile, expect } = intent;
   const wanted = wantedFor(intent);
+  const isOpen = (r: RawRestaurant) => isOpenAt(intent.at ?? "20:00", r);
   const isYes = (text: string) => text === (intent.yes ?? "yes");
   const checks: Check[] = [];
   const add = (kind: Check["kind"], name: string, problems: string[], fine: string) =>

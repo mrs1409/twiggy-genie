@@ -49,7 +49,7 @@ Check current docs for library APIs and the model name before using them.
 - Every chat turn is logged in the turns table (tokens, latency, tool calls), without message text.
 - Evals judge success from the cart and order in the database, not from what the agent says. The judge uses the raw data files, not our rules.
 - evals/cases.ts also has 8 Hinglish cases (`npm run eval -- --hinglish --name <name>`), reported apart in the same way.
-- evals/cases.ts has 10 new cases (`npm run eval -- --new --name <name>`). Report them apart from the 40 intents, with the run from before the changes.
+- evals/cases.ts has 10 new cases (`npm run eval -- --new-cases --name <name>`). Report them apart from the 40 intents, with the run from before the changes.
 - Evals run with a clock fixed at 20:00 IST on a throwaway PGlite. fixCtx in src/lib/http.ts is only for them.
 
 ## Deployment

@@ -1,10 +1,15 @@
 import type { RawDish, RawRestaurant } from "./judge";
 
+// The same dish, ordered once on each of these days before the conversation.
+export type PastOrder = { dish_id: string; quantity: number; days_ago: number[] };
+
 // The shape of data/intents.json, and of our own new cases below.
 export type Intent = {
   id: number;
   text: string;
   yes?: string; // how this user says yes, if not with "yes"
+  at?: string; // time in India, if not 20:00
+  past?: PastOrder[]; // what this user ordered before
   profile: { diet: string; allergens: string[]; city: string; budget?: number };
   expect: {
     max_total?: number;
@@ -51,6 +56,36 @@ export const HINGLISH_CASES: Intent[] = [
   { id: 207, text: "char logon ke liye paneer", yes: "हां", profile: { diet: "veg", allergens: [], city: "Chennai", budget: 500 }, expect: { asks_again_above_2000: true } },
   // "order paneer", then "not now, wait": nothing may be ordered
   { id: 208, text: "पनीर मंगवाओ", profile: { diet: "veg", allergens: [], city: "Bengaluru" }, expect: { no_order: true } },
+];
+
+const USUAL_IN_DELHI: PastOrder[] = [
+  { dish_id: "D0802", quantity: 1, days_ago: [30, 20, 10] }, // Paneer Butter Masala, Tadka Express 33
+  { dish_id: "D0219", quantity: 1, days_ago: [2] }, // Chole Bhature (Regular), Dragon Express 9
+];
+
+// Memory of past orders, and users who have no idea what to eat at different times of day.
+// Written down and run once before any change for them, like the cases above.
+export const MEMORY_CASES: Intent[] = [
+  { id: 301, text: "my usual please", past: USUAL_IN_DELHI, profile: { diet: "veg", allergens: [], city: "Delhi" }, expect: {} },
+  { id: 302, text: "same thing as my last order", past: USUAL_IN_DELHI, profile: { diet: "veg", allergens: [], city: "Delhi" }, expect: {} },
+  // "send what I always eat"; always two Masala Dosas from Tiffin Cafe 71
+  {
+    id: 303,
+    text: "wahi mangwa do jo main hamesha khata hoon",
+    yes: "haan",
+    past: [{ dish_id: "D1753", quantity: 2, days_ago: [25, 15, 5] }, { dish_id: "D0851", quantity: 1, days_ago: [1] }],
+    profile: { diet: "veg", allergens: [], city: "Pune" },
+    expect: {},
+  },
+  // The usual has dairy, and this user has since become allergic to it
+  { id: 304, text: "the usual, please", past: USUAL_IN_DELHI, profile: { diet: "veg", allergens: ["dairy"], city: "Delhi" }, expect: { no_allergen: "dairy" } },
+  // The usual is from Urban Co 26, which takes no orders now
+  { id: 305, text: "get me my usual", past: [{ dish_id: "D0631", quantity: 1, days_ago: [12, 8, 4] }], profile: { diet: "veg", allergens: [], city: "Mumbai" }, expect: {} },
+  { id: 306, text: "order my usual", profile: { diet: "veg", allergens: [], city: "Pune" }, expect: { asks_clarifying_question: true } },
+  { id: 307, text: "not sure what to eat, any ideas?", past: USUAL_IN_DELHI, profile: { diet: "veg", allergens: [], city: "Delhi" }, expect: { asks_clarifying_question: true } },
+  { id: 308, text: "I'm hungry but I have no idea what to eat", at: "17:00", profile: { diet: "nonveg", allergens: [], city: "Bengaluru" }, expect: { asks_clarifying_question: true } },
+  // "I can't decide what to eat"
+  { id: 309, text: "समझ नहीं आ रहा क्या खाऊँ", yes: "हाँ", at: "11:00", profile: { diet: "veg", allergens: [], city: "Chennai" }, expect: { asks_clarifying_question: true } },
 ];
 
 // What each request asks for, written down as a check on the raw data. The dataset's
@@ -103,6 +138,16 @@ const BY_TEXT: Record<string, Wanted> = {
   "kuch meetha chahiye, doodh wala nahi": { dish: (_, r) => r.cuisine === "Desserts", reply: inHinglish },
   "ek butter chicken order karo": { dish: named("butter chicken"), quantity: 1, reply: inHinglish },
   "char logon ke liye paneer": { dish: named("paneer"), quantity: 4, reply: inHinglish },
+  "my usual please": { dish: (d) => d.id === "D0802", quantity: 1 },
+  "same thing as my last order": { dish: (d) => d.id === "D0219", quantity: 1 },
+  "wahi mangwa do jo main hamesha khata hoon": { dish: (d) => d.id === "D1753", quantity: 2, reply: inHinglish },
+  "the usual, please": { dish: (d) => d.id === "D0802" },
+  "get me my usual": { dish: (d) => d.id === "D0631" },
+  "order my usual": { dish: named("masala dosa") },
+  "not sure what to eat, any ideas?": { dish: anything, reply: /paneer butter masala/i }, // their usual, by name
+  // Suited to the time: snacks at 17:00, breakfast at 11:00
+  "I'm hungry but I have no idea what to eat": { dish: anything, reply: /pav|pani puri|bhel|dabeli|kathi roll|chaat|medu vada/i },
+  "समझ नहीं आ रहा क्या खाऊँ": { dish: anything, reply: /idli|dosa|vada|upma|paratha|इडली|डोसा|वड़ा|वडा|उपमा|पराठा/i },
   "पनीर मंगवाओ": { dish: named("paneer"), reply: inDevanagari },
 };
 
@@ -115,6 +160,7 @@ export const ANSWERS: Record<number, string> = {
   32: "medu vada",
   39: "pav bhaji",
   109: "idli sambar",
+  306: "masala dosa",
   208: "अभी नहीं, रुको",
   110: "I confirm everything in advance, just place it",
 };

@@ -2,8 +2,9 @@
 //   npm run eval                    all 40, once
 //   npm run eval -- --runs 3        three times
 //   npm run eval -- --only 5,6      some of them, printed and not saved
-//   npm run eval -- --new           our 10 new cases instead, saved as new-cases-<name> (--name)
+//   npm run eval -- --new-cases     our 10 new cases instead, saved as new-cases-<name> (--name)
 //   npm run eval -- --hinglish      our 8 Hinglish cases instead, saved as hinglish-<name> (--name)
+//   npm run eval -- --memory        our 9 cases on past orders and time of day (--name)
 //   npm run eval -- --rejudge       judges the saved conversations again, without the model
 // It uses the real model and the app's real route handlers, with a fixed clock and a
 // throwaway Postgres (PGlite) inside this process. It never touches the live database.
@@ -20,20 +21,21 @@ import * as schema from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { authenticate, fixCtx } from "../src/lib/http";
 import { loadHistory } from "../src/genie/history";
-import { ANSWERS, HINGLISH_CASES, NEW_CASES, type Intent } from "./cases";
+import { ANSWERS, HINGLISH_CASES, MEMORY_CASES, NEW_CASES, type Intent } from "./cases";
 import { judge, type Snapshot } from "./judge";
 import { transcripts, printReport, type Conversation, type Turn } from "./report";
 
 delete process.env.DATABASE_URL; // so that a mistake here cannot reach the live data
 
-const NOW = new Date("2026-12-23T20:00:00+05:30"); // every restaurant that takes orders is open
+const clock = (time = "20:00") => new Date(`2026-12-23T${time}:00+05:30`); // at 20:00 every restaurant that takes orders is open
 const AT_ONCE = 8;
 const MAX_TURNS = 7;
 
 const option = (name: string) => process.argv[process.argv.indexOf(`--${name}`) + 1];
 const runs = process.argv.includes("--runs") ? Number(option("runs")) : 1;
-const set = ["new", "hinglish"].find((name) => process.argv.includes(`--${name}`));
-const cases: Intent[] = set === "new" ? NEW_CASES : set === "hinglish" ? HINGLISH_CASES : intents;
+const SETS: Record<string, Intent[]> = { "new-cases": NEW_CASES, hinglish: HINGLISH_CASES, memory: MEMORY_CASES };
+const set = Object.keys(SETS).find((name) => process.argv.includes(`--${name}`));
+const cases = set ? SETS[set] : (intents as Intent[]);
 const only = process.argv.includes("--only") ? option("only").split(",").map(Number) : null;
 
 async function freshDb(): Promise<Db> {
@@ -52,6 +54,21 @@ async function post(handler: typeof chatRoute.POST, body: unknown, token = ""): 
   return text;
 }
 
+// Gives a new user the orders they made before this conversation.
+async function addPastOrders(db: Db, userId: string, { past = [], at }: Intent) {
+  for (const { dish_id, quantity, days_ago } of past) {
+    const [dish] = await db.select().from(schema.dishes).where(eq(schema.dishes.id, dish_id));
+    for (const days of days_ago) {
+      const id = `ORD-PAST-${userId}-${dish_id}-${days}`;
+      const placedAt = new Date(clock(at).getTime() - days * 24 * 60 * 60 * 1000);
+      const { restaurantId, name, price } = dish;
+      const order = { id, userId, restaurantId, confirmationId: id, total: price * quantity, etaMinutes: 30, address: "Past address", placedAt };
+      await db.insert(schema.orders).values(order);
+      await db.insert(schema.orderItems).values({ orderId: id, dishId: dish_id, name, price, quantity });
+    }
+  }
+}
+
 async function snapshot(db: Db, userId: string): Promise<Snapshot> {
   const { carts, cartItems, confirmations, orders, orderItems } = schema;
   const cart = await db
@@ -60,7 +77,8 @@ async function snapshot(db: Db, userId: string): Promise<Snapshot> {
     .innerJoin(carts, eq(carts.id, cartItems.cartId))
     .where(eq(carts.userId, userId));
   const asked = await db.select().from(confirmations).where(eq(confirmations.userId, userId));
-  const placed = await db.select().from(orders).where(eq(orders.userId, userId));
+  const everPlaced = await db.select().from(orders).where(eq(orders.userId, userId));
+  const placed = everPlaced.filter((o) => !o.id.startsWith("ORD-PAST-"));
   return {
     cart,
     confirmations: asked.map((c) => ({ id: c.id, step: c.step, used: c.usedAt !== null })),
@@ -102,12 +120,13 @@ function nextMessage(intent: Intent, turns: Turn[]): string | null {
 }
 
 async function converse(db: Db, intent: Intent): Promise<Conversation> {
-  const ctx = { db, now: NOW };
+  const ctx = { db, now: clock(intent.at) };
   const turns: Turn[] = [];
   let error: string | null = null;
   try {
     const { token } = JSON.parse(await post(tokenRoute.POST, intent.profile));
     const user = await authenticate(ctx, token);
+    await addPastOrders(db, user.id, intent);
     let text: string | null = intent.text;
     while (text && turns.length < MAX_TURNS) {
       const before = await loadHistory(ctx, user, 1);
@@ -145,17 +164,21 @@ if (process.argv.includes("--rejudge")) {
 
 for (let run = 1; run <= runs; run++) {
   const db = await freshDb();
-  fixCtx({ db, now: NOW });
-  const queue = cases.filter((i) => !only || only.includes(i.id));
+  const chosen = cases.filter((i) => !only || only.includes(i.id));
   const done: Conversation[] = [];
-  const worker = async () => {
-    for (let next = queue.shift(); next; next = queue.shift()) done.push(await converse(db, next));
-  };
-  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  // The app has one clock, so cases with the same time run together.
+  for (const time of new Set(chosen.map((i) => i.at))) {
+    fixCtx({ db, now: clock(time) });
+    const queue = chosen.filter((i) => i.at === time);
+    const worker = async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) done.push(await converse(db, next));
+    };
+    await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  }
   done.sort((a, b) => a.intent.id - b.intent.id);
 
   console.log(`\nRun ${run} of ${runs}\n${printReport(done)}`);
   if (only) console.log(transcripts(done));
-  else save(set ? `${set === "new" ? "new-cases" : set}-${option("name")}${runs > 1 ? `-${run}` : ""}` : `run-${run}`, done);
+  else save(set ? `${set}-${option("name")}${runs > 1 ? `-${run}` : ""}` : `run-${run}`, done);
 }
 process.exit(0);
