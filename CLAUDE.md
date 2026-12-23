@@ -27,10 +27,17 @@ Check current docs for library APIs and the model name before using them.
 - A cart holds one restaurant. Adding from another without asking to replace returns a clear error.
 - Simulator: about 6 minutes from PLACED to DELIVERED. Cancel works until PREPARING, which is at least 2 minutes after placing.
 - Confirmation ids expire after 10 minutes.
-- Passwords and tokens are stored only as hashes. Sign-up and login are built in phase 2.
+- Passwords (scrypt) and tokens (SHA-256) are stored only as hashes.
+- /mcp is stateless and POST only. GET and DELETE answer 405. It uses the v2 MCP SDK (`@modelcontextprotocol/server`), which also serves older clients.
+- Every MCP tool has a strict output schema in src/domain/outputs.ts. A field missing from it is an error, so nothing leaks by accident.
 - Allergen names are normalised (peanuts -> peanut, milk -> dairy, prawns -> shellfish). Unknown ones are rejected, never ignored.
 - Genie asks one question only when there is nothing to search on. Otherwise it searches and acts.
 - Evals judge success from the cart and order in the database, not from what the agent says.
+
+## Deployment
+- Live: https://twiggy-genie-iota-ashen.vercel.app. A push to main deploys it. Functions run in cle1, next to the database in us-east-2.
+- DATABASE_URL is set for production only, so preview deployments build but cannot reach the database.
+- Check a deployment with `npm run check:mcp -- <url>`, and double orders with `npm run check:race`.
 
 ## Data facts
 - Keep ids as given (R001, D0001).

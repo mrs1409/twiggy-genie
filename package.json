@@ -15,7 +15,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file=.env.local scripts/migrate.ts",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
-    "check:race": "tsx --env-file=.env.local scripts/race-check.ts"
+    "check:race": "tsx --env-file=.env.local scripts/race-check.ts",
+    "check:mcp": "tsx scripts/mcp-check.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
