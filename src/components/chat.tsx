@@ -22,9 +22,9 @@ const transport = new DefaultChatTransport({
   }),
 });
 
-type Props = { profile: Profile; history: UIMessage[]; onLogOut: () => void };
+type Props = { profile: Profile; history: UIMessage[]; onEditProfile: () => void; onLogOut: () => void };
 
-export function Chat({ profile, history, onLogOut }: Props) {
+export function Chat({ profile, history, onEditProfile, onLogOut }: Props) {
   const [reading, setReading] = useState(false);
   const { messages, sendMessage, setMessages, status, error } = useChat({
     messages: history,
@@ -129,6 +129,9 @@ export function Chat({ profile, history, onLogOut }: Props) {
           {profile.allergens.length > 0 && `, no ${profile.allergens.join(", ")}`} · {profile.city}
           {profile.budget && ` · ₹${profile.budget}`}
         </p>
+        <button className="plain" onClick={onEditProfile} disabled={busy}>
+          Profile
+        </button>
         <button className="plain" onClick={newChat} disabled={busy}>
           New chat
         </button>
@@ -142,7 +145,7 @@ export function Chat({ profile, history, onLogOut }: Props) {
           {messages.length === 0 && (
             <div className="empty">
               <h2>What would you like to eat?</h2>
-              {EXAMPLES.map((example) => (
+              {(orderId ? ["My usual, please", ...EXAMPLES] : EXAMPLES).map((example) => (
                 <button key={example} className="plain" onClick={() => send(example)}>
                   {example}
                 </button>

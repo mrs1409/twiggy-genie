@@ -5,6 +5,7 @@ import { POST as login } from "@/app/api/auth/login/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
 import { POST as signup } from "@/app/api/auth/signup/route";
 import { GET as me, PATCH as changeMe } from "@/app/api/me/route";
+import { profileFrom } from "@/components/profile-fields";
 import type { Db } from "@/db/client";
 import { rateLimits, users } from "@/db/schema";
 import { hashPassword, passwordMatches } from "@/domain/passwords";
@@ -146,5 +147,30 @@ describe("POST /api/eval/token", () => {
 
   test.each(["veg", "jain", "eggetarian", "nonveg"])("accepts diet %s, without a budget", async (diet) => {
     expect((await call(evalToken, { diet, allergens: [], city: "Delhi" })).status).toBe(200);
+  });
+});
+
+describe("the profile form", () => {
+  const form = (fields: Record<string, string>) => {
+    const data = new FormData();
+    for (const [name, value] of Object.entries(fields)) data.set(name, value);
+    return profileFrom(data);
+  };
+  const filled = { address: " 12 MG Road ", city: "Pune", diet: "jain", allergens: "milk, peanuts,", budget: "450" };
+
+  it("sends what sign-up and /api/me accept", async () => {
+    const { token } = (await call(signup, { email: "form@example.com", password: "long enough", ...form(filled) })).json;
+    const saved = { address: "12 MG Road", city: "Pune", diet: "jain", allergens: ["dairy", "peanut"], budget: 450 };
+    expect((await call(me, undefined, token)).json).toMatchObject(saved);
+    const changed = await call(changeMe, form({ ...filled, address: "", city: "Mumbai", allergens: "", budget: "" }), token);
+    expect(changed.json).toMatchObject({ address: "City centre, Mumbai", city: "Mumbai", allergens: [], budget: null });
+  });
+
+  it("shows an unknown allergen as an error and changes nothing", async () => {
+    const { token } = (await call(signup, { email: "form2@example.com", password: "long enough", ...form(filled) })).json;
+    const refused = await call(changeMe, form({ ...filled, diet: "nonveg", allergens: "kryptonite" }), token);
+    expect(refused.status).toBe(400);
+    expect(refused.json.error.message).toMatch(/"kryptonite" is not an allergen we track/);
+    expect((await call(me, undefined, token)).json).toMatchObject({ diet: "jain", allergens: ["dairy", "peanut"] });
   });
 });

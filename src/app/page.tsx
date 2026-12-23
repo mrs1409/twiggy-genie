@@ -4,12 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/components/api";
 import { Chat } from "@/components/chat";
 import { Login } from "@/components/login";
+import { ProfileScreen } from "@/components/profile-screen";
 import type { Profile } from "@/components/types";
 
 type State = "loading" | "failed" | "logged-out" | { profile: Profile; history: UIMessage[] };
 
 export default function Home() {
   const [state, setState] = useState<State>("loading");
+  const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -37,5 +39,11 @@ export default function Home() {
     await api("/api/auth/logout", "POST");
     setState("logged-out");
   };
-  return <Chat {...state} onLogOut={logOut} />;
+  // Loads again, because the chat screen starts from the saved profile and conversation.
+  const closeProfile = async () => {
+    await load();
+    setEditing(false);
+  };
+  if (editing) return <ProfileScreen profile={state.profile} onDone={closeProfile} />;
+  return <Chat {...state} onEditProfile={() => setEditing(true)} onLogOut={logOut} />;
 }

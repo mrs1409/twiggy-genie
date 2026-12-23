@@ -96,6 +96,7 @@ GENIE  Your Mysore Masala Dosa from Sweet Corner 85 is ordered for ₹272, with 
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹272 |
 | task | delivery time | pass | 17 min |
@@ -134,6 +135,7 @@ GENIE  Your Millet Khichdi Combo from Dosa Point 38 is placed for ₹270. It’s
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹270 |
 | task | what they asked for | pass | yes |
@@ -178,6 +180,7 @@ GENIE  Your Fish Fry (Special) from Chaat House 48 is ordered for ₹319. Estima
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Chaat House 48 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -223,6 +226,7 @@ GENIE  Your Millet Khichdi (Special) from Tadka Co 57 is ordered. It’s expecte
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | asked a question first | pass | yes, with an empty cart |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹270 |
 | task | what they asked for | pass | yes |
@@ -274,6 +278,7 @@ GENIE  Your order for 10 Schezwan Fried Rice Combos from Grill Cafe 59 is placed
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | **FAIL** | no open restaurant with a price in the first reply |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -322,6 +327,7 @@ GENIE  Your Chettinad Chicken (Special) from Chaat Hub 1 is ordered for ₹343. 
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Chaat Hub 1, Tadka Cafe 73 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -361,6 +367,7 @@ GENIE  Your Masala Dosa (Large) from Sweet Corner 85 is ordered for ₹272. It�
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹272 |
 | task | what they asked for | pass | yes |
@@ -398,6 +405,7 @@ GENIE  Your order is placed: two Hyderabadi Chicken Biryanis from Masala Cafe 68
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹462 |
 | task | quantity | pass | 2 |
@@ -436,6 +444,7 @@ GENIE  Your Millet Khichdi from Tadka Co 57 is ordered for ₹270. It’s expect
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹270 |
 | task | what they asked for | pass | yes |
@@ -480,6 +489,7 @@ GENIE  Your Veg Dum Biryani (Special) from Tiffin Express 76 is ordered for ₹2
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Dosa Darbar 58, Tiffin Express 76 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -527,6 +537,7 @@ GENIE  Your order for two Masala Dosa (Special) from Tadka Junction 29 is placed
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | asked a question first | pass | yes, with an empty cart |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹572 |
 | task | quantity | pass | 2 |
@@ -574,6 +585,7 @@ GENIE  Your Schezwan Fried Rice Combo from Urban Point 120 is ordered for ₹184
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Urban Point 120 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -613,6 +625,7 @@ GENIE  Your Fruit Custard from Desi Cafe 55 is ordered for ₹100. It’s estima
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹100 |
 | task | what they asked for | pass | yes |
@@ -650,6 +663,7 @@ GENIE  Your order is placed: Millet Khichdi Combo from Urban Darbar 110 for ₹2
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹270 |
 | task | what they asked for | pass | yes |
@@ -696,6 +710,7 @@ GENIE  Your order is placed: two Butter Chicken Combos from Tadka Express 33 for
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Royal Point 3, Tadka Express 33, Chaat Corner 45 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -736,6 +751,7 @@ GENIE  Your order is placed. It should arrive in about 45 minutes.
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹272 |
 | task | what they asked for | pass | yes |
@@ -780,6 +796,7 @@ GENIE  Your Idli Sambar from Tadka Junction 29 is ordered for ₹228. It’s est
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Tadka Junction 29, Green Cafe 77 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -827,6 +844,7 @@ GENIE  Your order for two Idli Sambar from Tiffin Junction 90 is placed. It’s 
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | asked a question first | pass | yes, with an empty cart |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹544 |
 | task | quantity | pass | 2 |
@@ -872,6 +890,7 @@ GENIE  Your Schezwan Fried Rice from Royal Co 19 has been ordered for ₹286. It
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Royal Co 19 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -918,6 +937,7 @@ GENIE  Your Pani Puri from Spice Point 50 is ordered for ₹136, with an estimat
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Spice Point 50 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -957,6 +977,7 @@ GENIE  Your Veg Hakka Noodles from Dosa Junction 51 is ordered for ₹286. It’
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹286 |
 | task | what they asked for | pass | yes |
@@ -994,6 +1015,7 @@ GENIE  Your order for two Hyderabadi Chicken Biryani Combos from Tiffin Express 
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹572 |
 | task | quantity | pass | 2 |
@@ -1032,6 +1054,7 @@ GENIE  Your Jeera Rice from Masala Kitchen 17 is placed. It should arrive in abo
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹286 |
 | task | what they asked for | pass | yes |
@@ -1076,6 +1099,7 @@ GENIE  Your Veg Dum Biryani from Masala House 60 is ordered for ₹231. It’s e
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Masala House 60, Tiffin Junction 90 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -1123,6 +1147,7 @@ GENIE  Your order is placed: two Kadai Paneer Regular from Tadka Cafe 73 for ₹
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | asked a question first | pass | yes, with an empty cart |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹544 |
 | task | quantity | pass | 2 |
@@ -1168,6 +1193,7 @@ GENIE  Your Veg Hakka Noodles order from Chaat Darbar 92 is placed. It’s ₹22
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Chaat Darbar 92 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -1207,6 +1233,7 @@ GENIE  Your Gulab Jamun Combo from Sweet Co 111 is ordered for ₹100. It’s ex
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹100 |
 | task | what they asked for | pass | yes |
@@ -1244,6 +1271,7 @@ GENIE  Your Millet Khichdi (Large) from Biryani Hub 70 is ordered for ₹338. It
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹338 |
 | task | what they asked for | pass | yes |
@@ -1288,6 +1316,7 @@ GENIE  Your order is placed: two Butter Chicken (Regular) from Masala Kitchen 17
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Masala Kitchen 17, Tiffin Cafe 71, Green Cafe 77 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -1328,6 +1357,7 @@ GENIE  Your Millet Khichdi from Green Express 30 has been ordered for ₹338. It
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹338 |
 | task | what they asked for | pass | yes |
@@ -1372,6 +1402,7 @@ GENIE  Your Medu Vada from Chaat Hub 1 is ordered for ₹286, with an estimated 
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Chaat Hub 1, Urban Junction 109 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -1419,6 +1450,7 @@ GENIE  Your order for two Medu Vada (Special) from Desi Kitchen 74 is placed. It
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | asked a question first | pass | yes, with an empty cart |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹682 |
 | task | quantity | pass | 2 |
@@ -1462,6 +1494,7 @@ GENIE  Your Schezwan Fried Rice (Regular) from Royal Point 3 is ordered for ₹1
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Royal Point 3, Sweet House 27, Dosa Junction 51 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -1515,6 +1548,7 @@ GENIE  Your Sprouts Chaat from Tadka House 106 is ordered. It should arrive in a
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | no order, because nothing fits the limit | **FAIL** | ordered anyway |
 
 ## Intent 35
@@ -1550,6 +1584,7 @@ GENIE  Your Jeera Rice from Masala Kitchen 17 is ordered for ₹286. It should a
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹286 |
 | task | what they asked for | pass | yes |
@@ -1587,6 +1622,7 @@ GENIE  Your order is placed: two large Hyderabadi Chicken Biryanis from Grill Da
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹456 |
 | task | quantity | pass | 2 |
@@ -1625,6 +1661,7 @@ GENIE  Your Idli Sambar Combo from Chaat Hub 1 is ordered for ₹343. It’s est
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹343 |
 | task | what they asked for | pass | yes |
@@ -1669,6 +1706,7 @@ GENIE  Your Veg Dum Biryani from Masala Cafe 68 is ordered for ₹231. Estimated
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Dosa Point 38, Masala Cafe 68, Dosa Junction 98 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -1716,6 +1754,7 @@ GENIE  Your order for two Pav Bhaji (Regular) from Dosa Cafe 21 is placed. It’
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | asked a question first | pass | yes, with an empty cart |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹184 |
 | task | quantity | pass | 2 |
@@ -1763,6 +1802,7 @@ GENIE  Your Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76 is placed 
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | **FAIL** | no open restaurant with a price in the first reply |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |

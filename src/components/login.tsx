@@ -1,14 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { api } from "./api";
-
-const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
-const DIETS = [
-  ["veg", "Vegetarian"],
-  ["jain", "Jain"],
-  ["eggetarian", "Eggetarian"],
-  ["nonveg", "Non-vegetarian"],
-];
+import { ProfileFields, profileFrom } from "./profile-fields";
 
 export function Login({ onDone }: { onDone: () => void }) {
   const [isNew, setIsNew] = useState(true);
@@ -17,18 +10,12 @@ export function Login({ onDone }: { onDone: () => void }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const field = (name: string) => String(new FormData(event.currentTarget).get(name) ?? "").trim();
-    const login = { email: field("email"), password: String(new FormData(event.currentTarget).get("password")) };
-    const profile = {
-      diet: field("diet"),
-      city: field("city"),
-      allergens: field("allergens").split(",").map((a) => a.trim()).filter(Boolean),
-      budget: field("budget") ? Number(field("budget")) : null,
-    };
+    const form = new FormData(event.currentTarget);
+    const login = { email: String(form.get("email")).trim(), password: String(form.get("password")) };
     setBusy(true);
     setError("");
     try {
-      await api(isNew ? "/api/auth/signup" : "/api/auth/login", "POST", isNew ? { ...login, ...profile } : login);
+      await api(isNew ? "/api/auth/signup" : "/api/auth/login", "POST", isNew ? { ...login, ...profileFrom(form) } : login);
       onDone();
     } catch (failure) {
       setError((failure as Error).message);
@@ -55,36 +42,7 @@ export function Login({ onDone }: { onDone: () => void }) {
             required
           />
         </label>
-        {isNew && (
-          <>
-            <label>
-              Diet
-              <select name="diet">
-                {DIETS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Allergens, separated by commas
-              <input name="allergens" placeholder="peanut, dairy" />
-            </label>
-            <label>
-              City
-              <select name="city">
-                {CITIES.map((city) => (
-                  <option key={city}>{city}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Usual budget in ₹ (optional)
-              <input name="budget" type="number" min={1} step={1} />
-            </label>
-          </>
-        )}
+        {isNew && <ProfileFields />}
         {error && (
           <p className="warning" role="alert">
             {error}

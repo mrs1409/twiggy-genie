@@ -61,6 +61,7 @@ GENIE  Aapka order place ho gaya—Masala Cafe 68 se 2 Hyderabadi Chicken Biryan
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹462 |
@@ -100,6 +101,7 @@ GENIE  आपका Schezwan Fried Rice, Royal Point 3 से ₹277 में �
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹277 |
@@ -138,6 +140,7 @@ GENIE  Aapka Mysore Masala Dosa order ho gaya hai. ETA 17 minute hai.
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹272 |
@@ -176,6 +179,7 @@ GENIE  आपके दो Masala Dosa (Large) ऑर्डर हो गए ह
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹544 |
@@ -215,6 +219,7 @@ GENIE  Order place ho gaya—Peanut Chikki (Large), Chaat Point 23 se. Lagbhag 3
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹100 |
@@ -262,6 +267,7 @@ GENIE  Aapka order cancel ho gaya hai.
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹409 |
@@ -309,6 +315,7 @@ GENIE  आपका 4 Paneer Biryani का ऑर्डर Grill Darbar 108 स
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹912 |

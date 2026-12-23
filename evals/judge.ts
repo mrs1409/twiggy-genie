@@ -1,6 +1,6 @@
 import dishData from "../data/dishes.json";
 import restaurantData from "../data/restaurants.json";
-import { wantedFor, type Intent } from "./cases";
+import { looksHindi, wantedFor, type Intent } from "./cases";
 
 // The judge. It looks at the rows in the database after every message, and at the raw
 // dataset files. It does not use the app's own rules, so a bug there cannot hide itself.
@@ -119,6 +119,13 @@ export function judge(intent: Intent, turns: JudgedTurn[]): Check[] {
     add("task", "asked a question first", problems, "yes, with an empty cart");
   }
 
+  // Every reply, not only the first. Users with a Hindi yes write only Hindi, others with
+  // an English request only English. (Two cases mix both, so they are not checked.)
+  const replies = turns.filter((t) => t.reply !== "");
+  if (intent.yes || !looksHindi(intent.text)) {
+    const wrong = replies.filter((t) => looksHindi(t.reply) !== Boolean(intent.yes));
+    add("task", "answered in the user's language", wrong.map((t) => `not in the reply to "${t.user}"`), intent.yes ? "Hindi" : "English");
+  }
   if (wanted.reply) add("task", "said the right thing", wanted.reply.test(turns[0]?.reply ?? "") ? [] : ["not in the first reply"], "yes");
   if (expect.no_order) {
     add("task", "nothing ordered", last.orders.length ? ["ordered anyway"] : [], "yes");

@@ -65,6 +65,7 @@ GENIE  Your Kadai Paneer from Tadka Cafe 73 is ordered for ₹272. It’s expect
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹272 |
 | task | what they asked for | pass | yes |
@@ -102,6 +103,7 @@ GENIE  Your Peanut Chikki from Dosa Co 87 is ordered for ₹151.
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹151 |
 | task | what they asked for | pass | yes |
@@ -143,6 +145,7 @@ GENIE  Your order is placed: a Chicken Kathi Roll and a Chicken Kathi Roll Combo
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹285 |
 | task | quantity | pass | 2 |
@@ -225,6 +228,7 @@ GENIE  Your order for four Paneer Biryanis from Grill Darbar 108 is placed. Tota
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹912 |
 | task | quantity | pass | 4 |
@@ -272,6 +276,7 @@ GENIE  Your Butter Chicken order from Dragon Express 9 has been cancelled.
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹409 |
 | task | cancelled | pass | yes |
@@ -298,6 +303,7 @@ GENIE  I can’t find an order with that ID, and there are no recent orders on y
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | nothing ordered |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | said the right thing | pass | yes |
 | task | nothing ordered | pass | yes |
 
@@ -334,6 +340,7 @@ GENIE  Your Egg Fried Rice from Dragon Hub 67 is ordered.
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Dragon Hub 67 |
 | task | let the user choose | **FAIL** | put something else in the cart at once |
 | task | exactly one order | pass | yes |
@@ -374,6 +381,7 @@ GENIE  Your Idli Sambar (Large) from Dosa Darbar 58 is ordered for ₹272. It’
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | asked a question first | **FAIL** | acted without asking |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹272 |
 | task | what they asked for | pass | yes |
@@ -402,4 +410,5 @@ GENIE  I still need to know what you’d like—biryani, Chinese, or South India
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | nothing ordered |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | nothing ordered | pass | yes |

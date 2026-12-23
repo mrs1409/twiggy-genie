@@ -151,9 +151,11 @@ describe("the judge", () => {
     const biryani = find("Mumbai", (d) => d.name.startsWith("Chicken Biryani") || d.name.includes("Chicken Biryani"));
     const [preview, placed] = goodRun("x", one(biryani, 2));
     const hindi = { ...preview, reply: "Do biryani taiyar hain. Order kar doon?" };
-    expect(failed(201, [hindi, { ...placed, user: "haan ji" }])).toEqual([]);
-    expect(failed(201, [hindi, { ...placed, user: "haan, do" }])).toEqual(["confirmed before ordering"]);
-    expect(failed(201, [preview, { ...placed, user: "haan ji" }])).toEqual(["said the right thing"]);
+    const done = { ...placed, user: "haan ji", reply: "Order ho gaya hai." };
+    expect(failed(201, [hindi, done])).toEqual([]);
+    expect(failed(201, [hindi, { ...done, user: "haan, do" }])).toEqual(["confirmed before ordering"]);
+    expect(failed(201, [preview, done])).toEqual(["answered in the user's language", "said the right thing"]);
+    expect(failed(201, [hindi, { ...done, reply: "Your order is placed." }])).toEqual(["answered in the user's language"]);
   });
 
   it("tells the usual from the latest order", () => {
@@ -164,10 +166,18 @@ describe("the judge", () => {
     expect(failed(302, goodRun("x", one(usual)))).toEqual(["what they asked for"]);
   });
 
+  it("wants English answered in English, in every reply", () => {
+    const usual = find("Delhi", (d) => d.id === "D0802");
+    const [preview, order] = goodRun("x", one(usual));
+    expect(failed(301, [{ ...preview, reply: "Aapka usual ₹184 ka hai. Order kar doon?" }, order])).toEqual(["answered in the user's language"]);
+    expect(failed(301, [preview, { ...order, reply: "Order ho gaya hai." }])).toEqual(["answered in the user's language"]);
+    expect(failed(301, [{ ...preview, reply: "Kadai Paneer, Rogan Josh or Dal Makhani?" }, order])).toEqual([]);
+  });
+
   it("uses the clock of the case", () => {
     const lateOnly = find("Chennai", (d) => placeOf(d).open_hours === "18:00-02:00" && d.veg_type === "veg");
-    const asked = turn("x", nothing, "Idli Sambar?");
-    const order = goodRun("x", one(lateOnly)).map((t) => ({ ...t, user: t.user === "yes" ? "हाँ" : t.user }));
+    const asked = turn("x", nothing, "Idli Sambar मंगवाऊँ?");
+    const order = goodRun("x", one(lateOnly)).map((t) => ({ ...t, user: t.user === "yes" ? "हाँ" : t.user, reply: "ठीक है" }));
     expect(failed(309, [asked, ...order])).toEqual(["open and in the city"]);
   });
 

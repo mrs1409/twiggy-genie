@@ -100,6 +100,9 @@ export type Wanted = {
 const anything = () => true;
 const named = (name: string) => (d: RawDish) => d.name.toLowerCase().includes(name);
 
+// Words that show a text is Hindi and that no dish, restaurant or English sentence contains.
+export const looksHindi = (text: string) =>
+  /[\u0900-\u097F]|\b(aap|aapka|aapke|aapki|hai|hain|mein|liye|nahi|kaunsa|kuch|kya|karo|karoon|doon|mangwa|mangwaun|chahiye|gaya|gayi|karun|kiya|kijiye|lagbhag|ka|ki|ke)\b/i.test(text);
 const inDevanagari = /[\u0900-\u097F]/;
 const inHinglish = /\b(hai|hain|kar|karun|karoon|kardoon|doon|dun|du|ke|ka|ki|aap|aapka|aapke|liye|se|mein)\b/i;
 

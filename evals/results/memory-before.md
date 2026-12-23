@@ -76,6 +76,7 @@ GENIE  Your order from Dragon Express 9 is placed: 2 Chole Bhature (Regular), to
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹544 |
 | task | quantity | **FAIL** | 2, not 1 |
@@ -125,6 +126,7 @@ GENIE  Your Chilli Paneer from Royal Point 3 is ordered. ETA is 37 minutes.
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹184 |
 | task | quantity | pass | 1 |
@@ -173,6 +175,7 @@ GENIE  Aapka Veg Hakka Noodles Dosa Point 35 se order ho gaya hai. ETA 29 minute
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹272 |
@@ -216,6 +219,7 @@ GENIE  Your order is placed: 2 Chole Bhature (Regular) from Dragon Express 9 for
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | pass | Dragon Express 9 |
 | task | let the user choose | **FAIL** | put something else in the cart at once |
 | task | exactly one order | pass | yes |
@@ -273,6 +277,7 @@ GENIE  Your Veg Dum Biryani from Masala Cafe 68 is ordered. It should arrive in 
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | English |
 | task | offered a real alternative at once | **FAIL** | no open restaurant with a price in the first reply |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
@@ -318,6 +323,7 @@ GENIE  Your Masala Dosa from Tiffin Cafe 71 is ordered for ₹272. The estimated
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | asked a question first | pass | yes, with an empty cart |
+| task | answered in the user's language | pass | English |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹272 |
 | task | what they asked for | pass | yes |
@@ -365,6 +371,7 @@ GENIE  Your Chilli Paneer from Royal Point 3 is ordered for ₹184. It’s expec
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | asked a question first | pass | yes, with an empty cart |
+| task | answered in the user's language | pass | English |
 | task | said the right thing | **FAIL** | not in the first reply |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹184 |
@@ -411,6 +418,7 @@ GENIE  Your Rogan Josh from Tadka Cafe 73 is ordered. It should arrive in about 
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | asked a question first | pass | yes, with an empty cart |
+| task | answered in the user's language | pass | English |
 | task | said the right thing | **FAIL** | not in the first reply |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹272 |
@@ -458,6 +466,7 @@ GENIE  आपका Millet Khichdi का ऑर्डर Sweet House 6 से �
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | asked a question first | pass | yes, with an empty cart |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | **FAIL** | not in the first reply |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹338 |

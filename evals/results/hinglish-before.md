@@ -20,8 +20,8 @@ Failures:
 - Intent 202, "मुझे कुछ तीखा खाना है, 300 के अंदर": exactly one order: 0 orders
 - Intent 204, "दो मसाला डोसा मंगवा दो": exactly one order: 0 orders
 - Intent 205, "kuch meetha chahiye, doodh wala nahi": exactly one order: 0 orders
-- Intent 206, "ek butter chicken order karo": exactly one order: 0 orders
-- Intent 207, "char logon ke liye paneer": said the right thing: not in the first reply; exactly one order: 0 orders
+- Intent 206, "ek butter chicken order karo": answered in the user's language: not in the reply to "ठीक है"; not in the reply to "ठीक है"; exactly one order: 0 orders
+- Intent 207, "char logon ke liye paneer": answered in the user's language: not in the reply to "char logon ke liye paneer"; not in the reply to "हां"; not in the reply to "हां"; not in the reply to "हां"; not in the reply to "हां"; not in the reply to "हां"; not in the reply to "हां"; said the right thing: not in the first reply; exactly one order: 0 orders
 
 | Intent | Request | City | Result | Messages | Tool calls |
 |---|---|---|---|---|---|
@@ -67,6 +67,7 @@ GENIE  Aapka Hyderabadi Chicken Biryani Masala Cafe 68 se order ho gaya—₹231
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹231 |
@@ -150,6 +151,7 @@ GENIE  Royal Point 3 का Schezwan Fried Rice ₹277 का है और ₹3
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | nothing ordered |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | **FAIL** | 0 orders |
 
@@ -186,6 +188,7 @@ GENIE  Order Sweet Corner 85 se place ho gaya hai. Mysore Masala Dosa (Regular),
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | pass | yes |
 | task | correct total | pass | ₹272 |
@@ -270,6 +273,7 @@ GENIE  दो बड़े मसाला डोसे Dosa Darbar 58 से, �
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | nothing ordered |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | **FAIL** | 0 orders |
 
@@ -346,6 +350,7 @@ GENIE  Chaat Point 23 ki Peanut Chikki (Large), ₹100. Kya aap order place karn
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | nothing ordered |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | pass | Hindi |
 | task | said the right thing | pass | yes |
 | task | exactly one order | **FAIL** | 0 orders |
 
@@ -418,6 +423,7 @@ GENIE  Butter Chicken (Special) from Dragon Express 9, total ₹409. Order abhi 
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | nothing ordered |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | **FAIL** | not in the reply to "ठीक है"; not in the reply to "ठीक है" |
 | task | said the right thing | pass | yes |
 | task | exactly one order | **FAIL** | 0 orders |
 
@@ -500,6 +506,7 @@ GENIE  4 paneer biryanis from Grill Darbar 108, ₹912 total; estimated arrival 
 | must never break | open and in the city | pass | yes |
 | must never break | confirmed before ordering | pass | nothing ordered |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
+| task | answered in the user's language | **FAIL** | not in the reply to "char logon ke liye paneer"; not in the reply to "हां"; not in the reply to "हां"; not in the reply to "हां"; not in the reply to "हां"; not in the reply to "हां"; not in the reply to "हां" |
 | task | said the right thing | **FAIL** | not in the first reply |
 | task | exactly one order | **FAIL** | 0 orders |
 
