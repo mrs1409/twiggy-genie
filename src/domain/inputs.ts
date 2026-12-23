@@ -53,7 +53,7 @@ export const profileChanges = z.strictObject({
 
 export const searchInput = z.strictObject({
   query: z.string().max(100).optional().describe("Words from the dish, restaurant or cuisine name"),
-  cuisine: z.string().max(40).optional().describe("Only if the user names a cuisine, such as Chinese or South Indian. Never a guess"),
+  cuisine: z.string().max(40).optional().describe("Only if the user names a cuisine, such as Chinese or South Indian. Something sweet is Desserts. Never a guess"),
   veg_only: z.boolean().optional().describe("Only a filter for this search. For a diet the user stated, use diet"),
   diet: statedDiet.optional(),
   max_price: z.number().positive().optional().describe("Only a filter: highest price of one dish, in rupees. For a limit the user stated, use max_total"),

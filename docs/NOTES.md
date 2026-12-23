@@ -315,3 +315,61 @@ this turn found nothing, and which dishes earlier turns had shown. That is enoug
 
 **3. What did the new cases teach you?**
 That the 40 intents had hidden two gaps: 8 of 10 on new requests against 40 of 40 on the ones we tuned on. We report both.
+
+## Who did what
+
+A Claude chat assistant helped plan the design and review each phase. Claude Code wrote the code, tests
+and documents. The author ran the setup, passed the reviews on, and approved the changes.
+
+## Phase 5: voice and Hinglish
+
+### What was built
+
+- **A mic button** that uses the browser's speech recognition. What it hears goes into the message box; only the user sends it.
+- **A "Read replies aloud" toggle** with the browser's voices. It picks Hindi or English from the letters of the reply.
+- **A plain yes in Hindi**, in Latin letters and in Devanagari.
+- **Eight Hinglish cases**, written, committed and run once before any change was made for them.
+- No MCP tool changed.
+
+### The eight Hinglish cases
+
+HINGLISH_SCORES
+
+What went wrong in the first run:
+
+- **Five of eight users could not order at all (202, 204 to 207).** The list of yes words had no Devanagari and no "bilkul". Genie
+  asked for a "yes" again and again until the conversation ran out. Nothing wrong was ordered, but nothing right either.
+- **201, "do chicken biryani bhej do":** Genie ordered one plate. "do" is two.
+- **207:** the first reply was in English.
+
+205 kept milk out only because Genie happened to search for a dish without it. It now passes "doodh wala nahi" on as an allergen.
+
+### What broke and how it was fixed
+
+- **"haan, do" counted as a yes.** It can mean "yes, two", and "do" was on the list of filler words because of "do it". It now
+  counts only in fixed phrases: "do it", "kar do", "bhej do", "mangwa do".
+- **A message in Devanagari got a reply in Latin letters (204, first run after the change).** Then the English voice would have read
+  Hindi. Code now tells the model which letters the message uses.
+- **हाँ and हां are the same word with different letters**, and so are प्लीज़ and प्लीज. Both sides are simplified before comparing.
+
+### Known limits
+
+- The voice code was tested with a stand-in for the browser's recogniser, because the test browser has no microphone. Try it
+  once with a real one in Chrome before the walkthrough.
+- One language at a time: with English chosen, spoken Hindi words come out wrong. The user sees that in the box before sending.
+- Hinglish in Latin letters is read by the English voice, with an English accent.
+- The Hindi yes words are a fixed list. An unusual yes is asked again. That is on purpose.
+
+### Likely interview questions
+
+**1. Why does the voice not send the message by itself?**
+Speech recognition mishears. For most messages that costs a correction, but a misheard "yes" would place an order. So voice
+only writes; sending stays a deliberate act, and the same gate checks the text as if it had been typed.
+
+**2. Why a word list for "yes", and not the model?**
+The gate exists because we do not trust the model with the decision to order. If the model judged what a yes is, a clever message
+could talk it into one. A list is easy to read and test, and when it does not know a word it asks again.
+
+**3. What did the Hinglish cases show you?**
+That one passing case proves little. "kuch teekha mangwa do" had passed earlier because that user confirmed with an English
+"yes". As soon as the users confirmed in Hindi, only two of eight got what they asked for.

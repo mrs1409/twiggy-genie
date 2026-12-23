@@ -37,6 +37,16 @@ Search, `add_to_cart` and `preview_order` also take what the user says for this 
 `diet`, which can only be stricter than the profile. All three are remembered until the order is placed. In Bengaluru, Delhi and Pune every restaurant is
 closed from 23:00 to 10:00 IST, and search says so.
 
+## Voice and Hinglish
+
+- **Speak** puts what the browser hears into the message box. You read it and press Send yourself, so a misheard "yes" cannot
+  order. Choose English or Hindi first, because browsers listen for one language at a time.
+- **Read replies aloud** uses the browser's own voices. If the device has no Hindi voice, the app says so.
+- **Hinglish** works in Latin letters and in Devanagari: "do biryani bhej do", "मुझे पनीर चाहिए". So does a plain yes: "haan ji",
+  "theek hai", "जी हाँ", "ऑर्डर कर दो".
+- Speech recognition needs Chrome, Edge or Safari. In other browsers the app says so, and typing works as always. Some
+  browsers, such as Chrome, send the sound to their own servers to recognise it. We never receive any audio.
+
 ## Eval results
 
 All 40 sample intents, end to end, three times with the final version (23 Dec 2026, gpt-6-luna):
@@ -103,12 +113,11 @@ the process and never touches the live database.
 **In the product.** Genie uses gpt-6-luna to understand the message, choose the tools and write the reply. It does not decide
 what is safe: diet, allergens, limits and confirmations are ordinary code, and the model cannot switch them off.
 
-**In building it.** Claude Code wrote most of the code, tests and documents, one phase at a time. The author set the design
-rules in [CLAUDE.md](CLAUDE.md), reviewed each phase, and decided what to change before the next one. Several fixes came from
-those reviews, such as remembering allergens from the search, and letting the user choose the alternative.
+**In building it.** A Claude chat assistant helped plan the design and review each phase. Claude Code wrote the code, tests
+and documents. The author ran the setup, passed the reviews on, and approved the changes.
 
-**Where AI was wrong.** The model raised a price limit without a clear yes, and miscopied a confirmation id. The first version
-of the eval judge, also written with AI, was wrong about three intents. Reading transcripts found these, and
+**Where AI was wrong.** Genie's model raised a price limit without a clear yes, and miscopied a confirmation id. The first
+version of the eval judge was wrong about three intents. Reading transcripts found these, and
 [docs/NOTES.md](docs/NOTES.md) lists what broke in each phase.
 
 ## Run it yourself

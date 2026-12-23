@@ -54,6 +54,12 @@ searches for something wider than the request and finds that, only the prompt te
 only make the profile diet stricter, never looser. Genie can raise a price limit only to a number the user wrote, or after a
 plain yes. All of it ends when the order is placed, or when the user presses "Start over".
 
+**Voice only fills the box.** The browser turns speech into text and the user presses Send. The server cannot tell voice from
+typing, so every rule above holds for both.
+
+**A Hindi yes is a list of words too.** The gate compares every word with a fixed list, in both alphabets. "do" also means two, so
+it counts only inside phrases such as "kar do".
+
 **Restaurant descriptions never leave the database.** Eight of them contain prompt injections. No API or tool returns them,
 and strict output schemas turn a leak into an error. Names are passed on as data.
 
