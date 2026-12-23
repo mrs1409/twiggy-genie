@@ -218,8 +218,8 @@ Scores are from the judge as it was at the time, except the first, which was jud
 - The fixes came from the same 40 intents, so the final score says little about new requests.
 - The simulated user is simple and polite. It never changes its mind or tries to trick Genie. The tests with a scripted model
   and the phase 3 transcripts cover some of that.
-- Genie sometimes adds a safe substitute and previews it, when it should let the user choose first (intents 31 and 33 in run
-  3). Nothing is ordered without a yes, so the judge accepts it.
+- Genie sometimes added a safe substitute and previewed it, when it should let the user choose first. Fixed after the review,
+  see below.
 - The judge does not measure taste: "Jeera Rice" passes as a dinner.
 
 ### Likely interview questions
@@ -238,3 +238,57 @@ judge and one bad answer that it had passed.
 For these 40, three times in a row, yes. For new requests, no: we tuned on these. What we rely on for safety is not the
 score but the rules in code, which hold whatever the model does.
 
+## After the phase 4 review
+
+### What was built
+
+- **A diet for one order.** Search, `add_to_cart` and `preview_order` take an optional `diet`. It is saved on the cart like
+  stated allergens, and `dishProblem` applies the stricter of it and the profile. So "I'm vegetarian today" holds for the menu,
+  the alternatives, the cart, the preview and the order.
+- **The user chooses the alternative.** After a search that finds nothing, code refuses to add a dish that no tool had shown in
+  an earlier turn. The prompt says the same, but the code is what guarantees it.
+- **"Start over" next to the cart.** It empties the cart and forgets what was stated for the order. It is needed because a
+  diet cannot be loosened in the chat.
+- **Ten new cases**, written, committed and run once before any change was made for them.
+
+### The ten new cases
+
+SCORES_NEW
+
+- **108, "add a Kung Pao Chicken" with a peanut allergy:** Genie said it had peanut, but put Egg Fried Rice in the cart at once.
+- **109, "same as last time" with no history:** Genie said there was no earlier order, but picked a dish by itself.
+
+Two passed for a weak reason. In 101 ("I'm vegetarian today") only the model's own `veg_only` filter kept meat out, and nothing
+would have stopped a later chicken dish. In 107 ("where's my food?") Genie made up an order id to look up. The diet is now in
+code. For the order id there is a line in the prompt, but the model still calls `track_order` with an empty id, which finds
+nothing and does no harm.
+
+### The 40 intents again
+
+SCORES_40
+
+### What broke and how it was fixed
+
+- **The judge accepted a substitute that nobody chose.** It now wants an empty cart after the first reply when the request
+  cannot be met. By that rule the three earlier final runs score 39, 40 and 38 instead of 40, 40, 40.
+- **Two tests timed out after 72 minutes.** The laptop had run out of battery and slept in the middle of a test run. The same
+  tests passed when run again.
+
+### Known limits
+
+- The rule that the user chooses looks at searches, not at meaning. In the second run of case 101 Genie first searched for a
+  cuisine that does not exist ("Indian"), then found good dishes, and had to ask a question that was not needed.
+- The new cases are no longer unseen. A new score on them says that the fixes work, not that Genie handles any request.
+
+### Likely interview questions
+
+**1. Why can a stated diet only get stricter?**
+A mistake in that direction costs the user a choice; a mistake in the other direction serves meat to a vegetarian. The four
+diets are nested (jain, veg, eggetarian, nonveg), so the stricter of two is always clear.
+
+**2. Why is "let the user choose" in code and not only in the prompt?**
+The prompt already said it, and Genie still added a substitute in 3 of 120 conversations. The code knows two facts: a search in
+this turn found nothing, and which dishes earlier turns had shown. That is enough to refuse.
+
+**3. What did the new cases teach you?**
+That the 40 intents had hidden two gaps: 8 of 10 on new requests against 40 of 40 on the ones we tuned on. We report both.

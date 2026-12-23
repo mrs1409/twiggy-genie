@@ -30,7 +30,8 @@ model can ask for anything; the domain layer decides. A dish is checked when it 
 order is placed.
 
 **The confirmation id lives in code.** `preview_order` stores an id bound to the user and to a hash of the cart: dishes,
-quantities, prices, address and limits. It lasts 10 minutes and works once. If anything changes, the id is worthless. Above
+quantities, prices and address. It lasts 10 minutes and works once. If any of these change, the id is worthless. Diet,
+allergens and the price limit are not in the hash, because they are checked again when the order is placed. Above
 ₹2,000 or the user's budget, `place_order` returns a second id and orders only with that one. A prompt can be talked around;
 a missing row in the database cannot.
 
@@ -45,8 +46,12 @@ saves a network trip.
 ordered without a yes. It asks one question only when there is nothing to search on ("something nice", or "make it two" with
 an empty cart).
 
-**Limits that the user states are kept on the cart.** Allergens can only be added. Genie can raise a price limit only to a
-number the user wrote, or after a plain yes.
+**The user chooses the alternative.** When a search finds nothing, it returns up to three real alternatives. For the rest of
+that turn, code refuses to add a dish that no tool had shown in an earlier turn. So Genie has to offer and wait.
+
+**What the user states for one order is kept on the cart.** Allergens can only be added. A diet ("I'm vegetarian today") can
+only make the profile diet stricter, never looser. Genie can raise a price limit only to a number the user wrote, or after a
+plain yes. All of it ends when the order is placed, or when the user presses "Start over".
 
 **Restaurant descriptions never leave the database.** Eight of them contain prompt injections. No API or tool returns them,
 and strict output schemas turn a leak into an error. Names are passed on as data.
@@ -65,5 +70,8 @@ cookie. `/mcp` accepts only the Authorization header.
 - The gate on "yes" protects Genie's users. Another MCP client decides for itself when its user agreed.
 - Search reads one city, about 500 dishes, and filters in code, to reuse the same rule functions. A bigger catalogue would
   need the filters in SQL.
+- The rule that the user chooses is also Genie's only. It looks at searches, not at meaning: if Genie's first search was a
+  poor one, it asks a question that was not needed.
+- A diet stated by mistake cannot be loosened in the chat. "Start over" next to the cart clears it.
 - One conversation and one cart per user.
 - When the daily message limit for everyone is reached, the chat stops until midnight UTC. `/mcp` keeps working.

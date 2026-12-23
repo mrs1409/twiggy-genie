@@ -18,7 +18,8 @@ Check current docs for library APIs and the model name before using them.
 - Confirmation id: bound to user and cart snapshot, expires, single use.
 - Above Rs 2000 or above the profile budget: the first place_order returns a second confirmation id; only that one places the order.
 - Profile budget: preview flags over_budget and a second confirmation is needed. A limit stated in the request (max_total) blocks.
-- Removing the last item clears max_total but keeps the stated allergens.
+- A diet stated for one order (diet on search, add_to_cart and preview_order) is stored on the cart. It can only make the profile diet stricter. dishProblem in food-rules.ts applies both.
+- Removing the last item clears max_total but keeps the stated allergens and diet. Emptying the cart ("Start over") or ordering clears everything.
 - A restaurant only delivers in its own city.
 - Order status is computed from time since placed, so no background worker is needed.
 - Genie can place an order only when a preview came in an earlier turn and the user's latest message confirms it. Enforce in code.
@@ -38,12 +39,14 @@ Check current docs for library APIs and the model name before using them.
 - place_order gets the approved confirmation id from code, once per turn, because models miscopy ids.
 - A preview of the same unchanged cart keeps the first yes (it returns a step-2 id).
 - Search saves exclude_allergens and max_total on the cart. If nothing matches it returns up to 3 alternatives, closest first.
+- When a request cannot be met, Genie offers alternatives and waits. In code (src/genie/tools.ts): after an empty search, add_to_cart accepts only dishes a tool showed in an earlier turn.
 - Genie can raise max_total only to a number the user wrote or after a plain yes.
 - Nulls in Genie's tool calls are dropped, because max_total null would remove the user's limit.
 - All rate limits are in src/domain/rate-limit.ts and are counted in Postgres. The chat limit for all users per day caps the OpenAI bill.
 - The web app's token is in an HttpOnly, SameSite=Strict cookie. /mcp accepts only the Authorization header.
 - Every chat turn is logged in the turns table (tokens, latency, tool calls), without message text.
 - Evals judge success from the cart and order in the database, not from what the agent says. The judge uses the raw data files, not our rules.
+- evals/cases.ts has 10 new cases (`npm run eval -- --new --name <name>`). Report them apart from the 40 intents, with the run from before the changes.
 - Evals run with a clock fixed at 20:00 IST on a throwaway PGlite. fixCtx in src/lib/http.ts is only for them.
 
 ## Deployment

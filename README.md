@@ -33,7 +33,8 @@ token.
 | `place_order` | Needs that id. Above ₹2,000 or the user's budget it returns a second id, and only that one orders |
 | `track_order`, `cancel_order` | Live status. Cancelling works until the kitchen starts |
 
-Search remembers `exclude_allergens` and `max_total` for the whole order. In Bengaluru, Delhi and Pune every restaurant is
+Search, `add_to_cart` and `preview_order` also take what the user says for this one order: allergens, a price limit, and a
+`diet`, which can only be stricter than the profile. All three are remembered until the order is placed. In Bengaluru, Delhi and Pune every restaurant is
 closed from 23:00 to 10:00 IST, and search says so.
 
 ## Eval results
@@ -78,6 +79,19 @@ npm run eval -- --rejudge     # judges the saved conversations again, without ca
 
 The clock is fixed at 20:00 IST, when every restaurant that takes orders is open. The eval uses a throwaway Postgres inside
 the process and never touches the live database.
+
+## Where AI helped
+
+**In the product.** Genie uses gpt-6-luna to understand the message, choose the tools and write the reply. It does not decide
+what is safe: diet, allergens, limits and confirmations are ordinary code, and the model cannot switch them off.
+
+**In building it.** Claude Code wrote most of the code, tests and documents, one phase at a time. The author set the design
+rules in [CLAUDE.md](CLAUDE.md), reviewed each phase, and decided what to change before the next one. Several fixes came from
+those reviews, such as remembering allergens from the search, and letting the user choose the alternative.
+
+**Where AI was wrong.** The model raised a price limit without a clear yes, and miscopied a confirmation id. The first version
+of the eval judge, also written with AI, was wrong about three intents. Reading transcripts found these, and
+[docs/NOTES.md](docs/NOTES.md) lists what broke in each phase.
 
 ## Run it yourself
 
