@@ -11,7 +11,6 @@ const AGREE = new Set(
 const FILLER = new Set("please pls it the this that now ahead and do im i am genie ji hai kar do looks good great perfect".split(" "));
 
 export function isYes(message: string): boolean {
-  if (message.includes("?")) return false;
   const words = message.toLowerCase().replace(/['’]/g, "").split(/[\s.,!;:-]+/).filter(Boolean);
   return words.some((w) => AGREE.has(w)) && words.every((w) => AGREE.has(w) || FILLER.has(w));
 }

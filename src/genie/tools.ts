@@ -14,7 +14,12 @@ const toOurMcp = async (url: string | URL | Request, init?: RequestInit) => {
 const refusal = (text: string) => ({ isError: true, content: [{ type: "text", text }] });
 
 const NOT_CONFIRMED =
-  "ORDER_NOT_CONFIRMED: Nothing was ordered. The user's latest message is not a plain yes to a preview shown in your previous message. Call preview_order if this turn has no preview yet, then ask the user to reply yes, and stop.";
+  "ORDER_NOT_CONFIRMED: Nothing was ordered. The user's latest message is not a plain yes to a preview shown in your previous message. If you have not called preview_order in this reply, call it now: the user's yes only counts if your reply has a preview. Then ask the user to reply yes, and stop.";
+
+// Models like to fill fields they do not need with null. For max_total that would
+// silently remove a limit the user stated, so Genie's nulls are never sent.
+const withoutNulls = (input: unknown) =>
+  Object.fromEntries(Object.entries(input as object).filter(([, value]) => value !== null));
 
 type McpResult = { isError?: boolean; structuredContent?: unknown };
 
@@ -36,7 +41,7 @@ export async function genieTools(token: string, approved: string | null, log: To
       execute: async (input: unknown, options) => {
         const callTool = async () => {
           try {
-            return (await tool.execute(input as never, options)) as McpResult;
+            return (await tool.execute(withoutNulls(input) as never, options)) as McpResult;
           } catch (error) {
             console.error(`Tool ${name} failed:`, error);
             return refusal("INTERNAL: Something went wrong.");

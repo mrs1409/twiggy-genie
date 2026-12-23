@@ -6,7 +6,7 @@ import { POST as logout } from "@/app/api/auth/logout/route";
 import { POST as signup } from "@/app/api/auth/signup/route";
 import { GET as me, PATCH as changeMe } from "@/app/api/me/route";
 import type { Db } from "@/db/client";
-import { users } from "@/db/schema";
+import { rateLimits, users } from "@/db/schema";
 import { hashPassword, passwordMatches } from "@/domain/passwords";
 import { testDb } from "./helpers";
 
@@ -32,7 +32,8 @@ async function call(handler: Handler, body?: unknown, token?: string) {
 
 let n = 0;
 let account: { email: string; password: string; diet: string; allergens: string[]; city: string; budget: number };
-beforeEach(() => {
+beforeEach(async () => {
+  await db.delete(rateLimits); // limits.test.ts covers these
   account = { email: `user${++n}@example.com`, password: "correct horse", diet: "veg", allergens: ["Peanuts"], city: "Pune", budget: 400 };
 });
 
