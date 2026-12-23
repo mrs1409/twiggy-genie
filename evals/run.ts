@@ -8,6 +8,7 @@
 //   npm run eval -- --rejudge       judges the saved conversations again, without the model
 // It uses the real model and the app's real route handlers, with a fixed clock and a
 // throwaway Postgres (PGlite) inside this process. It never touches the live database.
+import { randomBytes } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
@@ -59,7 +60,7 @@ async function addPastOrders(db: Db, userId: string, { past = [], at }: Intent) 
   for (const { dish_id, quantity, days_ago } of past) {
     const [dish] = await db.select().from(schema.dishes).where(eq(schema.dishes.id, dish_id));
     for (const days of days_ago) {
-      const id = `ORD-PAST-${userId}-${dish_id}-${days}`;
+      const id = `ORD-PAST-${randomBytes(4).toString("hex")}`;
       const placedAt = new Date(clock(at).getTime() - days * 24 * 60 * 60 * 1000);
       const { restaurantId, name, price } = dish;
       const order = { id, userId, restaurantId, confirmationId: id, total: price * quantity, etaMinutes: 30, address: "Past address", placedAt };

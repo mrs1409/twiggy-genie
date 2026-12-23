@@ -207,13 +207,22 @@ export function describeCart(user: User, full: FullCart, now: Date) {
   };
 }
 
+// The user's cart row, or an empty one that is not saved.
+async function readCart({ db }: Ctx, user: User): Promise<Cart> {
+  const [cart] = await db.select().from(carts).where(eq(carts.userId, user.id));
+  return cart ?? { id: "", userId: user.id, restaurantId: null, statedAllergens: [], statedDiet: null, maxTotal: null };
+}
+
 export async function viewCart(ctx: Ctx, user: User) {
-  const [cart] = await ctx.db.select().from(carts).where(eq(carts.userId, user.id));
-  if (!cart) {
-    const empty: Cart = { id: "", userId: user.id, restaurantId: null, statedAllergens: [], statedDiet: null, maxTotal: null };
-    return describeCart(user, { cart: empty, restaurant: null, menu: [], lines: [] }, ctx.now);
-  }
-  return describeCart(user, await loadContents(ctx.db, cart), ctx.now);
+  const cart = await readCart(ctx, user);
+  const full = cart.id ? await loadContents(ctx.db, cart) : { cart, restaurant: null, menu: [], lines: [] };
+  return describeCart(user, full, ctx.now);
+}
+
+// Why these dishes could not be ordered now: the same rules as for a cart that holds
+// them, with what the user stated for this order. Changes nothing.
+export async function mealProblems(ctx: Ctx, user: User, restaurant: Restaurant, lines: Line[]): Promise<Problem[]> {
+  return cartProblems(user, { cart: await readCart(ctx, user), restaurant, menu: [], lines }, ctx.now);
 }
 
 // Also forgets the stated allergens and limit: this starts a new order.

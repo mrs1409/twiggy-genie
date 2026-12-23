@@ -12,6 +12,7 @@ import { turns, type ToolCallLog, type User } from "@/db/schema";
 import type { Ctx } from "@/domain/context";
 import { viewCart } from "@/domain/cart";
 import { foodOnOffer } from "@/domain/catalog";
+import { pastMeals } from "@/domain/memory";
 import { listOrders } from "@/domain/orders";
 import { approvedConfirmation } from "./confirm";
 import { loadHistory, saveMessage } from "./history";
@@ -30,7 +31,7 @@ export async function runTurn(ctx: Ctx, user: User, token: string, text: string)
   const approved = approvedConfirmation(history, text);
   await saveMessage(ctx, user, message);
 
-  const [latestOrder] = await listOrders(ctx, user);
+  const [[latestOrder], meals, onOffer] = await Promise.all([listOrders(ctx, user), pastMeals(ctx, user), foodOnOffer(ctx, user)]);
   const toolCalls: ToolCallLog[] = [];
   const { max_total: maxTotal } = await viewCart(ctx, user);
   const { tools, close } = await genieTools({ token, message: text, approved, maxTotal, history, log: toolCalls });
@@ -40,7 +41,7 @@ export async function runTurn(ctx: Ctx, user: User, token: string, text: string)
   const result = streamText({
     model: getModel(),
     providerOptions: modelOptions,
-    instructions: systemPrompt({ user, now: ctx.now, message: text, onOffer: await foodOnOffer(ctx, user), latestOrder }),
+    instructions: systemPrompt({ user, now: ctx.now, message: text, onOffer, latestOrder, meals }),
     messages: await convertToModelMessages([...history, message], { tools, ignoreIncompleteToolCalls: true }),
     tools,
     maxOutputTokens: 2000,
