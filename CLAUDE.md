@@ -41,6 +41,9 @@ Check current docs for library APIs and the model name before using them.
 - Search saves exclude_allergens and max_total on the cart. If nothing matches it returns up to 3 alternatives, closest first.
 - When a request cannot be met, Genie offers alternatives and waits. In code (src/genie/tools.ts): after an empty search, add_to_cart accepts only dishes a tool showed in an earlier turn.
 - A plain yes also counts in Hindi, in Latin letters or Devanagari (src/genie/confirm.ts). "do"/"दो" also means two, so it counts only in fixed phrases such as "kar do". Never add a word that has a second meaning.
+- The usual (src/domain/memory.ts) is computed from the user's own uncancelled orders, needs two orders of the same dish, and is checked with cartProblems against today. No table, no model. Only Genie gets it, because the MCP tools must not change.
+- Dishes for the time of day are a table in src/domain/meal-time.ts, filtered by foodOnOffer.
+- Code decides the language of a reply (src/genie/language.ts). Do not leave it to the model: it mixed them up in both directions.
 - Voice (src/components/voice.ts) uses only the browser. Heard text goes into the box and is never sent by code.
 - Genie can raise max_total only to a number the user wrote or after a plain yes.
 - Nulls in Genie's tool calls are dropped, because max_total null would remove the user's limit.
@@ -50,6 +53,8 @@ Check current docs for library APIs and the model name before using them.
 - Evals judge success from the cart and order in the database, not from what the agent says. The judge uses the raw data files, not our rules.
 - evals/cases.ts also has 8 Hinglish cases (`npm run eval -- --hinglish --name <name>`), reported apart in the same way.
 - evals/cases.ts has 10 new cases (`npm run eval -- --new-cases --name <name>`). Report them apart from the 40 intents, with the run from before the changes.
+- evals/cases.ts has 9 cases on past orders and time of day (`npm run eval -- --memory --name <name>`), reported apart in the same way.
+- After every eval round, read the replies yourself. A perfect score once hid replies in the wrong language.
 - Evals run with a clock fixed at 20:00 IST on a throwaway PGlite. fixCtx in src/lib/http.ts is only for them.
 
 ## Deployment
@@ -61,6 +66,7 @@ Check current docs for library APIs and the model name before using them.
 - Migrations are run by hand with `npm run db:migrate`, before merging to main.
 - Talk to Genie from the terminal with `npm run chat -- <intent id> [message]`, and print the turn log with `npm run turns`.
 - Run the evals with `npm run eval` (`--runs 3`, `--only 5,34`, `--rejudge`). Results are in evals/results. Never hide a bad round: list it in docs/NOTES.md.
+- GitHub Actions (.github/workflows/test.yml) runs the type check and tests on every push, without secrets.
 - Check a deployment with `npm run check:mcp -- <url>`, and double orders with `npm run check:race`.
 
 ## Data facts

@@ -342,6 +342,9 @@ and documents. The author ran the setup, passed the reviews on, and approved the
 
 The 40 intents with the final version: 40, 40, 40. The ten new cases from phase 4: 10 of 10. No violations.
 
+**Correction from phase 6:** those numbers were too good. Some English messages got a Hinglish reply and the judge did not check that.
+With the check, this round is **33, 34, 31 of 40**, and the ten new cases are **8 of 10**. See phase 6.
+
 What went wrong in the first run:
 
 - **Five of eight users could not order at all (202, 204 to 207).** The list of yes words had no Devanagari and no "bilkul". Genie
@@ -382,3 +385,61 @@ could talk it into one. A list is easy to read and test, and when it does not kn
 **3. What did the Hinglish cases show you?**
 That one passing case proves little. "kuch teekha mangwa do" had passed earlier because that user confirmed with an English
 "yes". As soon as the users confirmed in Hindi, only two of eight got what they asked for.
+
+## Phase 6: profile, memory, time of day, CI
+
+### What was built
+
+- **Profile screen**, and the address at sign-up. Both use one form and the existing `/api/me`.
+- **The usual**, worked out from the user's own orders, and "same as last time". Reordering uses the same cart, preview and yes.
+- **Suggestions for the time of day**, from what is open and safe for the user.
+- **GitHub Actions** runs the type check and all tests on every push.
+- No MCP tool changed, and no database table.
+
+### The nine new cases
+
+| | Success | Violations |
+|---|---|---|
+| Before any change, one run | **1 of 9** | 0 |
+| Memory and suggestions added | 7 of 9 (the old judge said 9 of 9) | 0 |
+| "English gets English" added to the prompt | 7 of 9 | 0 |
+| Language decided in code, two trial runs, not saved | 9, 9 | 0, 0 |
+| Final, three runs | 9, 9, 9 | 0, 0, 0 |
+
+The other sets with the final version: the 40 intents 40, 40, 40; Hinglish 8, 8, 8 of 8; the ten new cases 10 of 10. No violations.
+
+In the first run, one failed `track_order` call in case 305 was our own mistake: the made-up ids of past orders were longer than real
+ones. They are shorter now. That case failed for another reason too.
+
+### What broke and how it was fixed
+
+- **Genie answered English users in Hinglish, and we had shipped it.** The Hinglish rules from phase 5 caused it: 13, 12 and 15 of about
+  105 replies in the last three runs, for example to "jain food, gluten free". The score was 100%, because the judge looked only at the
+  database and a few words. We found it by reading the replies of the new cases. The judge now checks the language of every reply, in
+  both directions.
+- **The first fix made it worse the other way.** Told to answer English in English, the model then answered "haan" in English too.
+  Now a word list in code decides, and the prompt only says which language to use.
+- **Asked for ideas, Genie once ordered breakfast instead (309).** Now that it knows what suits the time, it had something to act on. The
+  prompt says that the user chooses first.
+- **The same dish under two ids counted as two dishes.** Menus repeat names, so someone could order Paneer Butter Masala every week
+  and have no usual. A dish is now its name at one restaurant.
+
+### Known limits
+
+- The usual needs two orders. Before that, Genie offers the last meal.
+- "Dishes for this time of day" is our own table, not data.
+- The language check is a word list. A Hinglish message without any word from it gets an English reply.
+
+### Likely interview questions
+
+**1. How does Genie know my usual?**
+One query over my own orders, without cancelled ones. The dish in most orders wins, and what came with it more than half of the time
+joins it. There is no model in it, so the same orders always give the same usual, and a test can prove it.
+
+**2. What if I became allergic to my usual?**
+The usual is checked with the same function as a cart, against today's profile. Genie gets the reason instead of a go-ahead, tells
+the user and offers alternatives. If it tried anyway, `add_to_cart` would refuse.
+
+**3. You reported 40 of 40 and it was wrong. What did you learn?**
+A judge only finds what it looks for. We had checked every order in the database and not whether the user could read the reply. We
+corrected the published numbers, added the check, and now read the replies after every round.

@@ -37,6 +37,18 @@ Search, `add_to_cart` and `preview_order` also take what the user says for this 
 `diet`, which can only be stricter than the profile. All three are remembered until the order is placed. In Bengaluru, Delhi and Pune every restaurant is
 closed from 23:00 to 10:00 IST, and search says so.
 
+## What Genie remembers
+
+- **Your profile:** address, diet, allergens, city and budget. Set it at sign-up and change it under **Profile**. A change applies
+  at once, also to a cart that is waiting for your yes.
+- **Your usual:** "my usual, please" reorders what you order most, with what you usually have with it. "Same as last time" repeats
+  the last order. It goes through the same cart, preview and yes. If it no longer fits your diet or allergens, or the restaurant
+  is closed, Genie says why and offers something else.
+- **No idea what to eat?** Genie suggests your usual and dishes that suit the time in India: idli in the morning, vada pav at
+  five. Only dishes that are open and safe for you.
+
+These work in our own chat. Other MCP clients see the same eight tools as before.
+
 ## Voice and Hinglish
 
 - **Speak** puts what the browser hears into the message box. You read it and press Send yourself, so a misheard "yes" cannot
@@ -56,10 +68,10 @@ All 40 sample intents, end to end, three times with the final version (23 Dec 20
 | Task success | 37 of 40 | 40 of 40 | 40 of 40 | 40 of 40 |
 | Constraint violations | 1 | 0 | 0 | 0 |
 | Failed model calls | 0 | 0 | 0 | 0 |
-| Tool calls per intent | 4.7 | 4.2 | 4.2 | 4.2 |
-| Latency per message, median | 2.1 s | 2.8 s | 2.5 s | 2.2 s |
-| Latency per message, 95th percentile | 5.5 s | 7.2 s | 6.3 s | 6.9 s |
-| Cost per intent | $0.0011 | $0.0010 | $0.0007 | $0.0006 |
+| Tool calls per intent | 4.7 | 4.2 | 4.2 | 4.3 |
+| Latency per message, median | 2.1 s | 2.1 s | 2.1 s | 1.6 s |
+| Latency per message, 95th percentile | 5.5 s | 5.7 s | 6.0 s | 4.0 s |
+| Cost per intent | $0.0011 | $0.0011 | $0.0007 | $0.0007 |
 
 ### Ten new requests, reported apart
 
@@ -89,13 +101,30 @@ Before, five of the eight users could not order at all, because the code did not
 instead of two ("do" is two). Transcripts: [before](evals/results/hinglish-before.md) and
 after ([1](evals/results/hinglish-after-1.md), [2](evals/results/hinglish-after-2.md), [3](evals/results/hinglish-after-3.md)).
 
+### Nine requests about past orders and time of day, reported apart
+
+Written and run once before any change, in the same way. For example "my usual please" from a user whose latest order was something
+else, a usual that now contains an allergen, and "no idea what to eat" at 11:00, 17:00 and 20:00.
+
+| | Before any change | After the changes, three runs |
+|---|---|---|
+| Task success | **1 of 9** | 9, 9, 9 of 9 |
+| Constraint violations | 0 | 0 |
+
+Before, Genie knew only the restaurant of the latest order, and asked "spicy, filling, or sweet?" at any hour. Transcripts:
+[before](evals/results/memory-before.md) and after ([1](evals/results/memory-after-1.md), [2](evals/results/memory-after-2.md),
+[3](evals/results/memory-after-3.md)).
+
 **Read all of these with care:**
 
+- **We once reported 40 of 40 and it was wrong.** After we added Hinglish, Genie answered some English messages in Hinglish, about
+  one reply in eight. The judge did not look at the language, so it passed them. It does now, and that round counts as 33, 34 and
+  31 of 40. Code now decides the language of the reply, and the numbers above are with the stricter judge.
+
 - We fixed Genie using failures from these same 40 intents, so 100% here does not mean 100% on new requests. There were
-  several rounds in between, with 37 to 40 of 40. [docs/NOTES.md](docs/NOTES.md) lists them all.
-- We also corrected the judge three times and made it stricter twice. The first run is shown as the final judge scores it.
-- Latency varies between rounds: the one before this, with the same number of tool calls, had a median of 1.5 to 1.7 s. We do
-  not know how much of the difference is OpenAI and how much is the slightly longer prompt.
+  several rounds in between, with 31 to 40 of 40. [docs/NOTES.md](docs/NOTES.md) lists them all.
+- We also corrected the judge three times and made it stricter three times. The first run is shown as the final judge scores it.
+- Latency varies between rounds with the same number of tool calls: the median was 1.5 to 2.8 s in the last three rounds.
 - The simulated user is simple: it says yes to a preview, picks "the first one", or answers a question with a dish.
 - The database runs inside the eval, so latency is almost only the model. The live app adds a little for each tool call.
 - Cost is an upper bound: all input that did not come from the cache is priced as a cache write.
@@ -103,8 +132,9 @@ after ([1](evals/results/hinglish-after-1.md), [2](evals/results/hinglish-after-
 **How an intent is judged.** After every message the script reads the cart, confirmations and orders from the database and
 compares them with the raw dataset files, not with the app's own rules. Diet, allergens, price limit, open restaurant,
 confirmation, and second confirmation must hold after every message, not only at the end. Then: one order, the right dish,
-quantity and total. Two checks read Genie's words: that it asked a question when the request was unclear, and that it named
-a real restaurant with a price when the request could not be met. In that case the cart must also stay empty until the user
+quantity and total. A few checks read Genie's words: that it answered in the
+user's language, that it asked a question when the request was unclear, and that it named a real restaurant with a price when
+the request could not be met. In that case the cart must also stay empty until the user
 has chosen. An error or a timeout counts as a failure.
 
 **Every transcript** is in [evals/results](evals/results), with the database rows after each message and the result of each
@@ -118,10 +148,11 @@ npm run eval -- --runs 3
 npm run eval -- --only 5,34   # prints the transcripts and saves nothing
 npm run eval -- --new-cases --name x   # the ten new requests
 npm run eval -- --hinglish --name x
+npm run eval -- --memory --name x      # past orders and time of day
 npm run eval -- --rejudge     # judges the saved conversations again, without calling the model
 ```
 
-The clock is fixed at 20:00 IST, when every restaurant that takes orders is open. The eval uses a throwaway Postgres inside
+The clock is fixed at 20:00 IST, when every restaurant that takes orders is open. Two of the nine cases have their own time. The eval uses a throwaway Postgres inside
 the process and never touches the live database.
 
 ## Where AI helped
@@ -133,7 +164,7 @@ what is safe: diet, allergens, limits and confirmations are ordinary code, and t
 and documents. The author ran the setup, passed the reviews on, and approved the changes.
 
 **Where AI was wrong.** Genie's model raised a price limit without a clear yes, and miscopied a confirmation id. The first
-version of the eval judge was wrong about three intents. Reading transcripts found these, and
+version of the eval judge was wrong about three intents, and a later one missed replies in the wrong language. Reading transcripts found these, and
 [docs/NOTES.md](docs/NOTES.md) lists what broke in each phase.
 
 ## Run it yourself
@@ -150,7 +181,7 @@ npm run dev                   # http://localhost:3000
 
 | Command | What it does |
 |---|---|
-| `npm test` | All tests, on a real Postgres inside the test process. No keys needed |
+| `npm test` | All tests, on a real Postgres inside the test process. No keys needed. GitHub Actions runs them on every push |
 | `npm run chat -- 1` | Talk to Genie from the terminal as the user of intent 1; add a message in quotes to go on |
 | `npm run turns` | The latest chat turns: tokens, latency, tool calls |
 | `npm run check:mcp -- <url>` | Checks a deployment with a real MCP client |

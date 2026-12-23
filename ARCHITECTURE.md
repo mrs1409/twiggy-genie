@@ -54,6 +54,20 @@ searches for something wider than the request and finds that, only the prompt te
 only make the profile diet stricter, never looser. Genie can raise a price limit only to a number the user wrote, or after a
 plain yes. All of it ends when the order is placed, or when the user presses "Start over".
 
+**The usual is computed, not learned.** `src/domain/memory.ts` reads the user's own uncancelled orders. The usual is the dish in most
+of them, at least two, with whatever came with it more than half of the time. There is no extra table and no model involved, so it
+is always up to date and easy to explain. The result goes through the same function that checks a cart, with today's profile and
+clock, and Genie is told either the dish ids or the reason it cannot be ordered. Reordering is an ordinary `add_to_cart`, so even
+if Genie ignored that, the cart would refuse.
+
+**Suggestions for the time of day are a table** in `src/domain/meal-time.ts`, filtered by what is open and safe for the user now.
+
+**The language of a reply is decided in code** (`src/genie/language.ts`). Left to itself, the model answered some English messages in
+Hinglish, and after a prompt fix some Hinglish ones in English.
+
+**The profile can change while an order waits for a yes.** The address is part of the confirmation's hash, and diet, allergens and city
+are checked again when ordering. So the old yes stops working and Genie shows a new preview.
+
 **Voice only fills the box.** The browser turns speech into text and the user presses Send. The server cannot tell voice from
 typing, so every rule above holds for both.
 
@@ -81,4 +95,7 @@ cookie. `/mcp` accepts only the Authorization header.
   poor one, it asks a question that was not needed.
 - A diet stated by mistake cannot be loosened in the chat. "Start over" next to the cart clears it.
 - One conversation and one cart per user.
+- The usual and the time-of-day suggestions are only in Genie. The brief fixes the MCP tools, so other clients cannot ask for them.
+- A usual needs two orders of the same dish from the same restaurant.
+- There is no map service: the address is text for the rider, and delivery times are measured from the city centre.
 - When the daily message limit for everyone is reached, the chat stops until midnight UTC. `/mcp` keeps working.
