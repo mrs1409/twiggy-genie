@@ -333,7 +333,14 @@ and documents. The author ran the setup, passed the reviews on, and approved the
 
 ### The eight Hinglish cases
 
-HINGLISH_SCORES
+| | Success | Violations |
+|---|---|---|
+| Before any change, one run | **2 of 8** | 0 |
+| Hindi yes words, Hinglish in the prompt | 7 of 8 | 0 |
+| The letters of the message given to the model | 7 of 8 | 0 |
+| Something sweet means Desserts, final, three runs | 8, 8, 8 of 8 | 0, 0, 0 |
+
+The 40 intents with the final version: 40, 40, 40. The ten new cases from phase 4: 10 of 10. No violations.
 
 What went wrong in the first run:
 
@@ -350,6 +357,8 @@ What went wrong in the first run:
   counts only in fixed phrases: "do it", "kar do", "bhej do", "mangwa do".
 - **A message in Devanagari got a reply in Latin letters (204, first run after the change).** Then the English voice would have read
   Hindi. Code now tells the model which letters the message uses.
+- **"Something sweet" found nothing (205, second run after the change).** The model searched for the word "sweet", which is in no dish
+  name, and the user ended up with Rava Upma. The tool now says that something sweet is the cuisine Desserts.
 - **हाँ and हां are the same word with different letters**, and so are प्लीज़ and प्लीज. Both sides are simplified before comparing.
 
 ### Known limits

@@ -57,8 +57,8 @@ All 40 sample intents, end to end, three times with the final version (23 Dec 20
 | Constraint violations | 1 | 0 | 0 | 0 |
 | Failed model calls | 0 | 0 | 0 | 0 |
 | Tool calls per intent | 4.7 | 4.2 | 4.2 | 4.2 |
-| Latency per message, median | 2.1 s | 1.7 s | 1.5 s | 1.5 s |
-| Latency per message, 95th percentile | 5.5 s | 4.0 s | 3.8 s | 3.8 s |
+| Latency per message, median | 2.1 s | 2.8 s | 2.5 s | 2.2 s |
+| Latency per message, 95th percentile | 5.5 s | 7.2 s | 6.3 s | 6.9 s |
 | Cost per intent | $0.0011 | $0.0010 | $0.0007 | $0.0006 |
 
 ### Ten new requests, reported apart
@@ -76,11 +76,26 @@ The two failures: asked for Kung Pao Chicken with a peanut allergy, Genie put an
 user choose. Asked for "same as last time" with no earlier order, it picked something by itself. After the fixes these ten are
 no longer new, so 10 of 10 only shows that the fixes work.
 
+### Eight Hinglish requests, reported apart
+
+Written and run once before any change, in the same way. The users also confirm in Hindi, such as "haan ji", "bilkul" or "जी हाँ".
+
+| | Before any change | After the changes, three runs |
+|---|---|---|
+| Task success | **2 of 8** | 8, 8, 8 of 8 |
+| Constraint violations | 0 | 0 |
+
+Before, five of the eight users could not order at all, because the code did not know their word for yes. One got one biryani
+instead of two ("do" is two). Transcripts: [before](evals/results/hinglish-before.md) and
+after ([1](evals/results/hinglish-after-1.md), [2](evals/results/hinglish-after-2.md), [3](evals/results/hinglish-after-3.md)).
+
 **Read all of these with care:**
 
 - We fixed Genie using failures from these same 40 intents, so 100% here does not mean 100% on new requests. There were
   several rounds in between, with 37 to 40 of 40. [docs/NOTES.md](docs/NOTES.md) lists them all.
 - We also corrected the judge three times and made it stricter twice. The first run is shown as the final judge scores it.
+- Latency varies between rounds: the one before this, with the same number of tool calls, had a median of 1.5 to 1.7 s. We do
+  not know how much of the difference is OpenAI and how much is the slightly longer prompt.
 - The simulated user is simple: it says yes to a preview, picks "the first one", or answers a question with a dish.
 - The database runs inside the eval, so latency is almost only the model. The live app adds a little for each tool call.
 - Cost is an upper bound: all input that did not come from the cache is priced as a cache write.
@@ -102,6 +117,7 @@ npm run eval                  # all 40, once: about a minute and 3 US cents
 npm run eval -- --runs 3
 npm run eval -- --only 5,34   # prints the transcripts and saves nothing
 npm run eval -- --new --name x   # the ten new requests
+npm run eval -- --hinglish --name x
 npm run eval -- --rejudge     # judges the saved conversations again, without calling the model
 ```
 

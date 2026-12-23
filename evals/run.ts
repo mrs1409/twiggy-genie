@@ -156,6 +156,6 @@ for (let run = 1; run <= runs; run++) {
 
   console.log(`\nRun ${run} of ${runs}\n${printReport(done)}`);
   if (only) console.log(transcripts(done));
-  else save(set ? `${set === "new" ? "new-cases" : set}-${option("name")}` : `run-${run}`, done);
+  else save(set ? `${set === "new" ? "new-cases" : set}-${option("name")}${runs > 1 ? `-${run}` : ""}` : `run-${run}`, done);
 }
 process.exit(0);
