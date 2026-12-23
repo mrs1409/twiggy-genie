@@ -60,6 +60,9 @@ is always up to date and easy to explain. The result goes through the same funct
 clock, and Genie is told either the dish ids or the reason it cannot be ordered. Reordering is an ordinary `add_to_cart`, so even
 if Genie ignored that, the cart would refuse.
 
+**The usual at one restaurant is the same calculation** on the orders from that restaurant only. Genie gets the whole list and matches
+the name in the message to it, so a name without its number works too.
+
 **Suggestions for the time of day are a table** in `src/domain/meal-time.ts`, filtered by what is open and safe for the user now.
 
 **The language of a reply is decided in code** (`src/genie/language.ts`). Left to itself, the model answered some English messages in
@@ -96,6 +99,7 @@ cookie. `/mcp` accepts only the Authorization header.
 - A diet stated by mistake cannot be loosened in the chat. "Start over" next to the cart clears it.
 - One conversation and one cart per user.
 - The usual and the time-of-day suggestions are only in Genie. The brief fixes the MCP tools, so other clients cannot ask for them.
-- A usual needs two orders of the same dish from the same restaurant.
+- The overall usual needs two orders of the same dish. At one restaurant a single order is enough, and Genie is told to say so.
+- Genie knows the usual at the 15 restaurants the user ordered from most recently.
 - There is no map service: the address is text for the rider, and delivery times are measured from the city centre.
 - When the daily message limit for everyone is reached, the chat stops until midnight UTC. `/mcp` keeps working.

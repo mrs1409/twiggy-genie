@@ -443,3 +443,46 @@ the user and offers alternatives. If it tried anyway, `add_to_cart` would refuse
 **3. You reported 40 of 40 and it was wrong. What did you learn?**
 A judge only finds what it looks for. We had checked every order in the database and not whether the user could read the reply. We
 corrected the published numbers, added the check, and now read the replies after every round.
+
+## Phase 7: the usual at one restaurant
+
+The brief's example is "your usual from Meghana's?", and phase 6 only knew one usual, across all restaurants.
+
+### What was built
+
+- "My usual from <restaurant>" gives what the user orders most there. It is the same calculation as the overall usual, on the orders
+  from that restaurant, and goes through the same cart, preview, yes and checks.
+- One order from a restaurant is enough, because the user named it. Genie is told how often it was ordered.
+- If the user never ordered there, Genie says so, asks, and puts nothing in the cart.
+- No MCP tool changed, and no database table.
+
+### The three new cases
+
+| | Success | Violations |
+|---|---|---|
+| Before any change, one run | **0 of 3** | 0 |
+| After the change, two trial runs, not saved | 3, 3 | 0, 0 |
+| Final, three runs | 3, 3, 3 | 0, 0, 0 |
+
+The other sets with this version: the 40 intents 40, 40, 40; past orders and time of day 9, 9, 9; the ten new cases 10 of 10; Hinglish
+**7, 8, 8 of 8**. No violations.
+
+### What broke
+
+- **Before the change, "my usual from Dragon Express 9" ordered from Tadka Express 33.** Genie took the only usual it knew. The preview
+  showed the right restaurant name, but a user who does not read it gets the wrong food.
+- **Not fixed: "char logon ke liye paneer" ordered two instead of four (207, one of three runs).** Genie sent the usual budget of ₹500 as
+  `max_total`, a limit the user never stated. Four plates cost ₹736, so the cart refused them, and Genie ended up offering two. The
+  preview said two, and the user said yes. The budget should only ask for a second yes. It is not caused by this phase: the model
+  could always do this.
+
+### Known limits
+
+- Genie matches the restaurant name itself. If the name fits several restaurants in the list, the prompt tells it to ask.
+- It knows the 15 restaurants the user ordered from most recently.
+
+### Likely interview question
+
+**Why is one order enough here, but not for the overall usual?**
+With no restaurant named, "usual" claims a habit, and one order is not a habit. When the user names the restaurant, they mean what they
+had there. Getting it slightly wrong costs little, because the preview shows it before anything is ordered.

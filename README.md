@@ -44,6 +44,8 @@ closed from 23:00 to 10:00 IST, and search says so.
 - **Your usual:** "my usual, please" reorders what you order most, with what you usually have with it. "Same as last time" repeats
   the last order. It goes through the same cart, preview and yes. If it no longer fits your diet or allergens, or the restaurant
   is closed, Genie says why and offers something else.
+- **Your usual from one restaurant:** "my usual from Dragon Express 9" reorders what you order most there, even if your overall usual
+  is somewhere else. The number can be left out. If you never ordered there, Genie says so and asks.
 - **No idea what to eat?** Genie suggests your usual and dishes that suit the time in India: idli in the morning, vada pav at
   five. Only dishes that are open and safe for you.
 
@@ -61,16 +63,16 @@ These work in our own chat. Other MCP clients see the same eight tools as before
 
 ## Eval results
 
-All 40 sample intents, end to end, three times with the final version (23 Dec 2026, gpt-6-luna):
+All 40 sample intents, end to end, three times with the final version (24 Dec 2026, gpt-6-luna):
 
 | | First run | Final, run 1 | Final, run 2 | Final, run 3 |
 |---|---|---|---|---|
 | Task success | 37 of 40 | 40 of 40 | 40 of 40 | 40 of 40 |
 | Constraint violations | 1 | 0 | 0 | 0 |
 | Failed model calls | 0 | 0 | 0 | 0 |
-| Tool calls per intent | 4.7 | 4.2 | 4.2 | 4.3 |
-| Latency per message, median | 2.1 s | 2.1 s | 2.1 s | 1.6 s |
-| Latency per message, 95th percentile | 5.5 s | 5.7 s | 6.0 s | 4.0 s |
+| Tool calls per intent | 4.7 | 4.3 | 4.3 | 4.3 |
+| Latency per message, median | 2.1 s | 2.5 s | 2.1 s | 2.7 s |
+| Latency per message, 95th percentile | 5.5 s | 7.8 s | 4.6 s | 5.8 s |
 | Cost per intent | $0.0011 | $0.0011 | $0.0007 | $0.0007 |
 
 ### Ten new requests, reported apart
@@ -94,11 +96,12 @@ Written and run once before any change, in the same way. The users also confirm 
 
 | | Before any change | After the changes, three runs |
 |---|---|---|
-| Task success | **2 of 8** | 8, 8, 8 of 8 |
+| Task success | **2 of 8** | 7, 8, 8 of 8 |
 | Constraint violations | 0 | 0 |
 
 Before, five of the eight users could not order at all, because the code did not know their word for yes. One got one biryani
-instead of two ("do" is two). Transcripts: [before](evals/results/hinglish-before.md) and
+instead of two ("do" is two). The one failure left: for "char logon ke liye paneer" (paneer for four) Genie once treated the usual
+budget as a hard limit and ordered two. Transcripts: [before](evals/results/hinglish-before.md) and
 after ([1](evals/results/hinglish-after-1.md), [2](evals/results/hinglish-after-2.md), [3](evals/results/hinglish-after-3.md)).
 
 ### Nine requests about past orders and time of day, reported apart
@@ -115,6 +118,20 @@ Before, Genie knew only the restaurant of the latest order, and asked "spicy, fi
 [before](evals/results/memory-before.md) and after ([1](evals/results/memory-after-1.md), [2](evals/results/memory-after-2.md),
 [3](evals/results/memory-after-3.md)).
 
+### Three requests for the usual at one restaurant, reported apart
+
+Such as "my usual from Dragon Express 9" from a user whose overall usual is at another restaurant. Written and run once before any
+change, in the same way.
+
+| | Before any change | After the changes, three runs |
+|---|---|---|
+| Task success | **0 of 3** | 3, 3, 3 of 3 |
+| Constraint violations | 0 | 0 |
+
+Before, Genie put the overall usual in the cart, from the wrong restaurant. Transcripts:
+[before](evals/results/usual-at-before.md) and after ([1](evals/results/usual-at-after-1.md), [2](evals/results/usual-at-after-2.md),
+[3](evals/results/usual-at-after-3.md)).
+
 **Read all of these with care:**
 
 - **We once reported 40 of 40 and it was wrong.** After we added Hinglish, Genie answered some English messages in Hinglish, about
@@ -124,7 +141,7 @@ Before, Genie knew only the restaurant of the latest order, and asked "spicy, fi
 - We fixed Genie using failures from these same 40 intents, so 100% here does not mean 100% on new requests. There were
   several rounds in between, with 31 to 40 of 40. [docs/NOTES.md](docs/NOTES.md) lists them all.
 - We also corrected the judge three times and made it stricter three times. The first run is shown as the final judge scores it.
-- Latency varies between rounds with the same number of tool calls: the median was 1.5 to 2.8 s in the last three rounds.
+- Latency varies between rounds with the same number of tool calls: the median was 1.5 to 2.8 s in the last four rounds.
 - The simulated user is simple: it says yes to a preview, picks "the first one", or answers a question with a dish.
 - The database runs inside the eval, so latency is almost only the model. The live app adds a little for each tool call.
 - Cost is an upper bound: all input that did not come from the cache is priced as a cache write.
@@ -149,6 +166,7 @@ npm run eval -- --only 5,34   # prints the transcripts and saves nothing
 npm run eval -- --new-cases --name x   # the ten new requests
 npm run eval -- --hinglish --name x
 npm run eval -- --memory --name x      # past orders and time of day
+npm run eval -- --usual-at --name x    # the usual at one restaurant
 npm run eval -- --rejudge     # judges the saved conversations again, without calling the model
 ```
 
