@@ -88,7 +88,7 @@ confirmation or an allergen check, because those are in code.
 
 ### Known limits
 
-- There is no rate limit on login, sign-up or the eval token endpoint.
+- There was no rate limit on login, sign-up or the eval token endpoint. Phase 3 added them.
 - We have no map service. An address is shown on orders, but distances are measured from the city centre.
 - A token works for 60 days or until logout. Changing a password is not built.
 - Older clients get replies as a one-message event stream, which is how the SDK serves them.
@@ -107,3 +107,68 @@ random bytes, which nobody can guess, so a fast SHA-256 is enough, and it is che
 **3. What does an output schema give you, beyond documentation?**
 The server checks each result before sending it, and the schemas are strict. If someone later adds the restaurant
 description to a result by mistake, the call fails instead of passing an injection to the model.
+
+## Phase 3: Genie
+
+### What was built
+
+- A chat agent (`src/genie/`) that is an MCP client of our own `/mcp`, with the user's token. It gets the same schemas,
+  refusals and rules as any outside client. The requests go to the route's handler directly, not over the network.
+- The order gate (`confirm.ts`). `place_order` runs only with the confirmation id shown in the message directly before the
+  user's, and only if that user message is a plain yes. The word list is strict: when in doubt it is not a yes.
+- Chat history on the server. The browser sends only its new text, so nobody can fake a preview.
+- Limits, all in `src/domain/rate-limit.ts`: 10 messages a minute and 100 a day per user, 300 a day per IP address, 1000 a
+  day for everyone (`GENIE_DAILY_MESSAGES`), 10 model calls per turn, 500 characters per message. Sign-up 10 an hour, login
+  20 per 15 minutes per address and 10 per email, eval token 300 an hour.
+- A log of every turn (`turns` table): tokens, latency, and each tool call with its time. `npm run turns` prints it.
+- The web app: login, streaming replies, a tool trace, the cart, and live order status over server-sent events.
+- The web app's token is in an HttpOnly, SameSite=Strict cookie. `/mcp` accepts only the Authorization header.
+
+### What broke and how it was fixed
+
+- **The model tried to order on "no, one is fine".** The gate blocked it. This is the reason the gate is code.
+- **After a block, Genie asked for a yes without showing a new preview**, so the next yes could not count either. The refusal
+  now tells the model to call preview_order first, and the prompt says to preview again when answering a question.
+- **The model filled unused fields with null.** For `max_total`, null means "remove the limit", so a stated limit could have
+  vanished silently. Genie's nulls are now dropped before the call.
+- **Genie said no and then asked whether it should look for something else.** The prompt now says: look first, then offer
+  what you found. Later it once offered nothing for intent 10, because the other dishes were not Chinese. One more line
+  fixed that, checked three times.
+- **It chose ₹818 for a user with a usual budget of ₹500.** It now prefers dishes within the budget.
+- **A page crash in new versions of Chrome:** `scrollIntoView` returns a promise there, and our React effect returned it.
+- **Any failed request looked like being logged out.** Now only a 401 does.
+- **Neon's address sometimes could not be looked up** (ENOTFOUND) on the development laptop. A retry works.
+
+### Checks
+
+- 316 tests. A scripted model plays the attacker: it orders in the same turn, on "no", with an old id, twice, and so on.
+- We broke each of 16 protections on purpose in a copy. The tests caught 14. The other two were duplicates: one was
+  deleted, and for the other, removing both layers is caught.
+- 59 real turns: about $0.00065 each, counting cached tokens at their lower price and leaving out the small charge for
+  writing to the cache. Median 9.3 s from the laptop, of which 4.9 s was not tool calls.
+
+### Known limits
+
+- Limits count in fixed windows, so a user can send up to twice the limit around the moment a window restarts.
+- Anyone can create users, so the limit for all users is what caps the bill. Reaching it stops the chat for everybody until
+  midnight UTC. `/mcp` does not use OpenAI and keeps working.
+- "looks good" is not accepted as a yes. Genie asks again.
+- The gate protects Genie's users. An outside MCP client decides for itself when its user has confirmed; the server still
+  checks the id, the cart and the second confirmation.
+- Order status checks the database every 3 seconds per open page.
+
+### Likely interview questions
+
+**1. How does the code know that the user confirmed?**
+Before the model runs, a plain function looks at two things: the last saved message, and the user's new one. If the last
+message has an open confirmation id and the new one is a plain yes, that id is approved for this turn. Anything else, and
+`place_order` is refused before it reaches the server. An id created in this turn cannot be in the saved history, so a preview
+always needs a later yes. The second confirmation id is new too, so it needs its own.
+
+**2. Why does Genie go through MCP when it could call the functions directly?**
+So that there is one set of tools to secure and test. If a rule works for Genie, it works for every client, and the other way
+round. The cost is small, because the call stays in the same process.
+
+**3. How do you stop someone from running up the OpenAI bill?**
+Four limits: per user, per address, for everyone per day, and model calls per turn. The counter is raised and read in one
+SQL statement, so simultaneous requests cannot slip past. The check runs before the model is called.

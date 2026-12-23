@@ -32,11 +32,21 @@ Check current docs for library APIs and the model name before using them.
 - Every MCP tool has a strict output schema in src/domain/outputs.ts. A field missing from it is an error, so nothing leaks by accident.
 - Allergen names are normalised (peanuts -> peanut, milk -> dairy, prawns -> shellfish). Unknown ones are rejected, never ignored.
 - Genie asks one question only when there is nothing to search on. Otherwise it searches and acts.
+- Genie (src/genie) is an MCP client of our own /mcp with the user's token. It has no tools or rules of its own, only the order gate.
+- The order gate (src/genie/confirm.ts): place_order may use only the confirmation id in the message directly before a plain yes. The second confirmation needs its own yes. When in doubt it is not a yes.
+- Chat history is stored on the server. The client sends only its new text, never history or tool results.
+- Nulls in Genie's tool calls are dropped, because max_total null would remove the user's limit.
+- All rate limits are in src/domain/rate-limit.ts and are counted in Postgres. The chat limit for all users per day caps the OpenAI bill.
+- The web app's token is in an HttpOnly, SameSite=Strict cookie. /mcp accepts only the Authorization header.
+- Every chat turn is logged in the turns table (tokens, latency, tool calls), without message text.
 - Evals judge success from the cart and order in the database, not from what the agent says.
 
 ## Deployment
 - Live: https://twiggy-genie-iota-ashen.vercel.app. A push to main deploys it. Functions run in cle1, next to the database in us-east-2.
 - DATABASE_URL is set for production only, so preview deployments build but cannot reach the database.
+- The live chat needs OPENAI_API_KEY on Vercel (production only). The author adds it.
+- Migrations are run by hand with `npm run db:migrate`, before merging to main.
+- Talk to Genie from the terminal with `npm run chat -- <intent id> [message]`, and print the turn log with `npm run turns`.
 - Check a deployment with `npm run check:mcp -- <url>`, and double orders with `npm run check:race`.
 
 ## Data facts
