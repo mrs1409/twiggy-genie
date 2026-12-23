@@ -155,6 +155,12 @@ npm run eval -- --rejudge     # judges the saved conversations again, without ca
 The clock is fixed at 20:00 IST, when every restaurant that takes orders is open. Two of the nine cases have their own time. The eval uses a throwaway Postgres inside
 the process and never touches the live database.
 
+## Known limits
+
+- In Devanagari replies, Genie sometimes writes a restaurant name in Devanagari instead of as on the menu. The order card and the
+  order are correct.
+- More limits, with the reasons, are in [ARCHITECTURE.md](ARCHITECTURE.md#known-limits).
+
 ## Where AI helped
 
 **In the product.** Genie uses gpt-6-luna to understand the message, choose the tools and write the reply. It does not decide
