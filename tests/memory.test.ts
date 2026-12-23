@@ -43,12 +43,12 @@ describe("the usual", () => {
     await ordered(6, { [PANEER]: 1 });
     await ordered(1, { [FROM_ELSEWHERE]: 1 });
     const { last, usual } = await pastMeals(at(), user);
-    expect(usual).toEqual({ restaurant: "Tadka Express 33", items: [{ dish_id: PANEER, name: "Paneer Butter Masala", quantity: 1 }], problems: [] });
+    expect(usual).toEqual({ restaurant: "Tadka Express 33", items: [{ dish_id: PANEER, name: "Paneer Butter Masala", quantity: 1 }], times: 2, problems: [] });
     expect(idsOf(last)).toEqual([[FROM_ELSEWHERE, 1]]);
   });
 
   it("needs at least two orders of the same dish", async () => {
-    expect(await pastMeals(at(), user)).toEqual({ last: null, usual: null });
+    expect(await pastMeals(at(), user)).toEqual({ last: null, usual: null, usualAt: [] });
     await ordered(6, { [PANEER]: 3 });
     await ordered(1, { [FROM_ELSEWHERE]: 1 });
     expect((await pastMeals(at(), user)).usual).toBeNull();
@@ -90,7 +90,58 @@ describe("the usual", () => {
     await ordered(9, { [PANEER]: 1 });
     await ordered(6, { [PANEER]: 1 });
     const other = await makeUser(at(), { city: "Delhi" });
-    expect(await pastMeals(at(), other)).toEqual({ last: null, usual: null });
+    expect(await pastMeals(at(), other)).toEqual({ last: null, usual: null, usualAt: [] });
+  });
+});
+
+describe("the usual at one restaurant", () => {
+  const DRAGON = "D0210"; // Paneer Butter Masala (Combo), Dragon Express 9
+  const usualAt = async (u = user, now = LUNCH) =>
+    Object.fromEntries((await pastMeals(at(now), u)).usualAt.map((m) => [m.restaurant, { items: idsOf(m), times: m.times, problems: m.problems }]));
+
+  it("is what they order most there, not overall and not the latest there", async () => {
+    for (const day of [30, 20, 10]) await ordered(day, { [PANEER]: 1 });
+    await ordered(25, { [DRAGON]: 2 });
+    await ordered(15, { [DRAGON]: 2 });
+    await ordered(2, { [FROM_ELSEWHERE]: 1 });
+    expect(await usualAt()).toEqual({
+      "Dragon Express 9": { items: [[DRAGON, 2]], times: 2, problems: [] },
+      "Tadka Express 33": { items: [[PANEER, 1]], times: 3, problems: [] },
+    });
+    expect(idsOf((await pastMeals(at(), user)).usual)).toEqual([[PANEER, 1]]);
+  });
+
+  it("is known after one order, and lists only restaurants they ordered from", async () => {
+    await ordered(3, { [DRAGON]: 1 });
+    expect(await usualAt()).toEqual({ "Dragon Express 9": { items: [[DRAGON, 1]], times: 1, problems: [] } });
+  });
+
+  it("leaves out cancelled orders and other users' orders", async () => {
+    const { ctx, id } = await ordered(3, { [DRAGON]: 1 });
+    await cancelOrder(ctx, user, id);
+    await ordered(2, { [PANEER]: 1 }, await makeUser(at(), { city: "Delhi" }));
+    expect(await usualAt()).toEqual({});
+  });
+
+  it("is checked against today's allergens, limit and opening hours", async () => {
+    await ordered(9, { [DRAGON]: 1 });
+    await ordered(6, { [FROM_ELSEWHERE]: 1 });
+    await ordered(3, { [DRAGON]: 1 });
+    const allergic = await updateProfile(at(), user, { allergens: ["milk"] });
+    expect((await usualAt(allergic))["Dragon Express 9"].problems).toEqual(["Paneer Butter Masala (Combo) contains dairy."]);
+    const closed = new Date("2026-12-24T03:00:00+05:30");
+    expect((await usualAt(user, closed))["Dragon Express 9"].problems[0]).toMatch(/^Dragon Express 9 is closed/);
+    await rememberLimits(at(), user, { max_total: 100 });
+    expect((await usualAt())["Dragon Express 9"].problems[0]).toMatch(/above the stated limit of ₹100/);
+  });
+
+  it("is told to Genie for each restaurant", async () => {
+    await ordered(9, { [DRAGON]: 2 });
+    await ordered(6, { [DRAGON]: 2 });
+    await ordered(3, { [PANEER]: 1 });
+    const prompt = systemPrompt({ user, now: LUNCH, message: "my usual from Dragon Express 9", onOffer: new Map(), meals: await pastMeals(at(), user) });
+    expect(prompt).toContain("2 x Paneer Butter Masala (Combo) (D0210) from Dragon Express 9. Can be ordered now. Ordered there 2 times.");
+    expect(prompt).toContain("1 x Paneer Butter Masala (D0802) from Tadka Express 33. Can be ordered now. Ordered there once.");
   });
 });
 

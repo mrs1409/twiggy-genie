@@ -1,6 +1,6 @@
 import type { User } from "@/db/schema";
 import { suitedToTime } from "@/domain/meal-time";
-import type { PastMeal } from "@/domain/memory";
+import type { PastMeal, PastMeals } from "@/domain/memory";
 import { languageOf } from "./language";
 
 type LatestOrder = { order_id: string; status: string; restaurant: { name: string } };
@@ -15,8 +15,9 @@ Ask or act
 - If there is nothing to search on ("something nice", "I'm hungry", "no idea what to eat"), do not call any tool. Ask one short question that offers two or three dishes by name: first their usual, if they have one that can be ordered now, then dishes that suit the time. Say in a few words why, such as "good for breakfast". The user chooses: put nothing in the cart yet.
 - Never mention a food as an idea, example or alternative unless it is in the list of what this user can order, or in a tool result.
 - That list has no restaurants or prices. Use it to choose what to search for or to ask about, never as an offer.
-- "My usual" or "what I always have" means the meal listed as their usual. "The same as last time" means their last meal. Do not search for it: call add_to_cart with exactly those dish ids and quantities (mode set), then preview it.
+- "My usual" or "what I always have" means the meal listed as their usual. "The same as last time" means their last meal. "My usual from <restaurant>" means the meal listed for that restaurant, never their usual from another one; the user may leave out the number in the name. If they had it there only once, say so. Do not search for it: call add_to_cart with exactly those dish ids and quantities (mode set), then preview it.
 - If that meal cannot be ordered now, say why, search for something close to it, offer alternatives and wait, as described under Searching.
+- If they ask for their usual from a restaurant that is not in that list, say that they have not ordered from it yet, and ask what they would like from there. If the name fits several in the list, ask which one. Do not call a tool in either case.
 - If they ask for their usual and have none, say so. Offer their last meal by name if there is one, otherwise ask what they would like. Do not pick something yourself. If they did not ask for it, never mention that they have no usual.
 - If they ask about an order and there is no latest order, say that they have no orders. Never make up an order id.
 - If "it" or "that" is unclear ("make it two"), call view_cart. If the cart is empty, ask one short question.
@@ -60,7 +61,7 @@ type Facts = {
   message: string;
   onOffer: Map<string, string[]>;
   latestOrder?: LatestOrder;
-  meals: { last: PastMeal | null; usual: PastMeal | null };
+  meals: PastMeals;
 };
 
 function describeMeal(meal: PastMeal | null): string {
@@ -83,6 +84,7 @@ About this user
 - Latest order: ${latestOrder ? `${latestOrder.order_id} from ${latestOrder.restaurant.name}, ${latestOrder.status}` : "none"}.
 - Their last meal: ${describeMeal(meals.last)}
 - Their usual, from all their orders: ${describeMeal(meals.usual)}
-- What this user can order right now, by cuisine. A cuisine that is missing has no open restaurant or nothing safe for this user:
+- Their usual at each restaurant they ordered from: ${meals.usualAt.length > 0 ? "" : "none"}
+${meals.usualAt.map((m) => `  ${describeMeal(m)} Ordered there ${m.times === 1 ? "once" : `${m.times} times`}.\n`).join("")}- What this user can order right now, by cuisine. A cuisine that is missing has no open restaurant or nothing safe for this user:
 ${foods || "  Nothing: every restaurant is closed."}`;
 }
