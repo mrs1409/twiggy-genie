@@ -62,5 +62,11 @@ check("track_order works", (await call("track_order", { order_id })).data?.statu
 check("another user cannot see the order", /^ORDER_NOT_FOUND/.test((await (await connect({ diet: "veg", city: "Pune" })).call("track_order", { order_id })).text));
 check("cancel_order works", (await call("cancel_order", { order_id })).data?.status === "CANCELLED");
 
+const today = await connect({ diet: "nonveg", city: "Bengaluru" });
+const chicken = (await today.call("search_restaurants", { query: "chicken" })).data.restaurants[0].dishes[0];
+await today.call("search_restaurants", { query: "dosa", diet: "veg" });
+check("a diet stated in a search blocks add_to_cart", /^DIET_BLOCKED/.test((await today.call("add_to_cart", { dish_id: chicken.id })).text), chicken.name);
+check("and cannot be made looser", (await today.call("preview_order", { diet: "nonveg" })).isError && (await today.call("view_cart")).data?.stated_diet === "veg");
+
 times.sort((a, b) => a - b);
 console.log(`Tool call time: median ${Math.round(times[times.length >> 1])} ms, slowest ${Math.round(times.at(-1)!)} ms`);

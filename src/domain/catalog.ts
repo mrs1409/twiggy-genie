@@ -191,7 +191,8 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
     total_restaurants: results.length,
     hidden,
     note,
-    alternatives: nothing ? pickAlternatives(affordable, filters.query ?? "", closeCuisines, user) : [],
+    // Left out when something was found: models read an empty list as "nothing is safe for you".
+    ...(nothing && { alternatives: pickAlternatives(affordable, filters.query ?? "", closeCuisines, user) }),
   };
 }
 

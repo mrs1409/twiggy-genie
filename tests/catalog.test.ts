@@ -169,19 +169,19 @@ describe("search", () => {
   it("offers real alternatives when nothing matches: close ones first, safe and within the limit", async () => {
     const user = await makeUser(at(), { city: "Mumbai", allergens: ["egg"] });
     const rice = await searchRestaurants(at(), user, { query: "egg fried rice" });
-    expect(rice.alternatives).toHaveLength(3);
-    expect(rice.alternatives.map((d) => d.restaurant.cuisine)).toEqual(["Chinese", "Chinese", "Chinese"]);
-    expect(rice.alternatives.flatMap((d) => d.allergens)).not.toContain("egg");
-    expect(new Set(rice.alternatives.map((d) => d.name.split(" (")[0])).size).toBe(3);
+    expect(rice.alternatives!).toHaveLength(3);
+    expect(rice.alternatives!.map((d) => d.restaurant.cuisine)).toEqual(["Chinese", "Chinese", "Chinese"]);
+    expect(rice.alternatives!.flatMap((d) => d.allergens)).not.toContain("egg");
+    expect(new Set(rice.alternatives!.map((d) => d.name.split(" (")[0])).size).toBe(3);
 
     const sweet = await searchRestaurants(at(), user, { cuisine: "Desserts", veg_only: true, max_total: 150 });
-    expect(sweet.alternatives.length).toBeGreaterThan(0);
-    expect(sweet.alternatives.every((d) => d.price <= 150 && d.veg_type === "veg")).toBe(true);
-    for (const d of sweet.alternatives) {
+    expect(sweet.alternatives!.length).toBeGreaterThan(0);
+    expect(sweet.alternatives!.every((d) => d.price <= 150 && d.veg_type === "veg")).toBe(true);
+    for (const d of sweet.alternatives!) {
       expect((await addToCart(at(), user, { dish_id: d.id })).problems).toEqual([]);
       await addToCart(at(), user, { dish_id: d.id, mode: "set", quantity: 0 });
     }
-    expect((await searchRestaurants(at(), user, { query: "dosa", max_total: null })).alternatives).toEqual([]);
+    expect(await searchRestaurants(at(), user, { query: "dosa", max_total: null })).not.toHaveProperty("alternatives");
   });
 
   it.each([
@@ -189,7 +189,7 @@ describe("search", () => {
     ["Pune", "chicken biryani", /Chicken/],
     ["Hyderabad", "chinese food", /./],
   ])("in %s, offers something close to %s and no sweets", async (city, query, name) => {
-    const { alternatives } = await searchRestaurants(at(), await makeUser(at(), { city }), { query });
+    const { alternatives = [] } = await searchRestaurants(at(), await makeUser(at(), { city }), { query });
     expect(alternatives).toHaveLength(3);
     for (const d of alternatives) expect(d.name).toMatch(name);
     expect(alternatives.map((d) => d.restaurant.cuisine)).not.toContain("Desserts");

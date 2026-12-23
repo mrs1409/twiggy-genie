@@ -47,7 +47,8 @@ ordered without a yes. It asks one question only when there is nothing to search
 an empty cart).
 
 **The user chooses the alternative.** When a search finds nothing, it returns up to three real alternatives. For the rest of
-that turn, code refuses to add a dish that no tool had shown in an earlier turn. So Genie has to offer and wait.
+that turn, code refuses to add a dish that no tool had shown in an earlier turn. So Genie has to offer and wait. If Genie
+searches for something wider than the request and finds that, only the prompt tells it to ask.
 
 **What the user states for one order is kept on the cart.** Allergens can only be added. A diet ("I'm vegetarian today") can
 only make the profile diet stricter, never looser. Genie can raise a price limit only to a number the user wrote, or after a

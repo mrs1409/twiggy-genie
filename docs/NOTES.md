@@ -246,14 +246,20 @@ score but the rules in code, which hold whatever the model does.
   stated allergens, and `dishProblem` applies the stricter of it and the profile. So "I'm vegetarian today" holds for the menu,
   the alternatives, the cart, the preview and the order.
 - **The user chooses the alternative.** After a search that finds nothing, code refuses to add a dish that no tool had shown in
-  an earlier turn. The prompt says the same, but the code is what guarantees it.
+  an earlier turn. The prompt says the same, and covers the cases that code cannot see.
 - **"Start over" next to the cart.** It empties the cart and forgets what was stated for the order. It is needed because a
   diet cannot be loosened in the chat.
 - **Ten new cases**, written, committed and run once before any change was made for them.
 
 ### The ten new cases
 
-SCORES_NEW
+| | Success | Violations |
+|---|---|---|
+| Before any change, one run | **8 of 10** | 0 |
+| After the changes | 10 of 10 | 0 |
+| After the last fixes below, one run | 10 of 10 | 0 |
+
+The two failures of the first run:
 
 - **108, "add a Kung Pao Chicken" with a peanut allergy:** Genie said it had peanut, but put Egg Fried Rice in the cart at once.
 - **109, "same as last time" with no history:** Genie said there was no earlier order, but picked a dish by itself.
@@ -265,19 +271,32 @@ nothing and does no harm.
 
 ### The 40 intents again
 
-SCORES_40
+| Round | Success | Violations | What we changed after it |
+|---|---|---|---|
+| 5 again, with the stricter judge | 39, 40, 38 | 0, 0, 0 | The user chooses the alternative; a diet for one order |
+| 6 | 39, 40, 39 | 0, 0, 0 | `alternatives` is left out when dishes were found; when to use the cuisine filter |
+| 7, final | 40, 40, 40 | 0, 0, 0 | |
+
+evals/results has the final round. Earlier ones are in the git history.
 
 ### What broke and how it was fixed
 
 - **The judge accepted a substitute that nobody chose.** It now wants an empty cart after the first reply when the request
   cannot be met. By that rule the three earlier final runs score 39, 40 and 38 instead of 40, 40, 40.
+- **Genie said there was no safe alternative while it was holding one (intent 26, twice in three runs).** Search returned an
+  `alternatives` list, empty whenever it had found dishes. The model read that as "nothing is safe". The field is now left out
+  when dishes were found. A tool result is part of the prompt: an empty field says something too.
+- **The new rule made Genie ask a needless question (intent 14, case 101).** For "a vegetarian dinner" it searched for a cuisine
+  that does not exist ("Indian"), found nothing, searched again, and was then not allowed to pick. The tool description now
+  says to use the cuisine filter only if the user names one.
 - **Two tests timed out after 72 minutes.** The laptop had run out of battery and slept in the middle of a test run. The same
   tests passed when run again.
 
 ### Known limits
 
-- The rule that the user chooses looks at searches, not at meaning. In the second run of case 101 Genie first searched for a
-  cuisine that does not exist ("Indian"), then found good dishes, and had to ask a question that was not needed.
+- The rule that the user chooses looks at searches, not at meaning. If Genie searches for "fried rice" when the user asked for
+  egg fried rice, the search is not empty and only the prompt makes Genie ask first. The other way round, a poor first search
+  makes it ask when it could have acted: intent 28 in two of the final three runs.
 - The new cases are no longer unseen. A new score on them says that the fixes work, not that Genie handles any request.
 
 ### Likely interview questions
@@ -288,7 +307,7 @@ diets are nested (jain, veg, eggetarian, nonveg), so the stricter of two is alwa
 
 **2. Why is "let the user choose" in code and not only in the prompt?**
 The prompt already said it, and Genie still added a substitute in 3 of 120 conversations. The code knows two facts: a search in
-this turn found nothing, and which dishes earlier turns had shown. That is enough to refuse.
+this turn found nothing, and which dishes earlier turns had shown. That is enough to refuse in most cases, not in all.
 
 **3. What did the new cases teach you?**
 That the 40 intents had hidden two gaps: 8 of 10 on new requests against 40 of 40 on the ones we tuned on. We report both.
