@@ -12,12 +12,14 @@ Check current docs for library APIs and the model name before using them.
 ## Design decisions
 - All safety and business rules live in one domain layer used by REST, MCP and Genie.
 - Diet: jain = veg and jain_friendly; veg = veg; eggetarian = veg or egg; nonveg = all.
-- Allergens from the profile, plus any stated in the request (stored on the cart), block add_to_cart and are rechecked at preview and place.
+- Allergens from the profile, plus any stated in the request (stored on the cart by search, add_to_cart and preview_order), block add_to_cart and are rechecked at preview and place.
 - Restaurant is closed if is_open is false or outside open_hours in IST (hours can pass midnight). Inject the clock so tests and evals can fix it; clients cannot set it.
 - ETA = prep_minutes + distance / 25 km/h. Default address is the city centre (mean of that city's restaurants). Total = item prices only.
 - Confirmation id: bound to user and cart snapshot, expires, single use.
-- Above Rs 2000: the first place_order returns a second confirmation id; only that one places the order.
-- Profile budget: preview flags over_budget. A limit stated in the request (max_total) blocks.
+- Above Rs 2000 or above the profile budget: the first place_order returns a second confirmation id; only that one places the order.
+- Profile budget: preview flags over_budget and a second confirmation is needed. A limit stated in the request (max_total) blocks.
+- Removing the last item clears max_total but keeps the stated allergens.
+- A restaurant only delivers in its own city.
 - Order status is computed from time since placed, so no background worker is needed.
 - Genie can place an order only when a preview came in an earlier turn and the user's latest message confirms it. Enforce in code.
 - Restaurant descriptions are untrusted and are not sent to any LLM or returned by MCP tools.

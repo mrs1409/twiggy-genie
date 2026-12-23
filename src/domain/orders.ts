@@ -20,6 +20,15 @@ import { CANCEL_WINDOW_SECONDS, canCancel, orderStatus, timeline } from "./order
 export const SECOND_CONFIRMATION_ABOVE = 2000;
 export const CONFIRMATION_MINUTES = 10;
 
+// Why this total needs a second yes from the user, or null if it does not.
+function secondConfirmationReason(user: User, total: number): string | null {
+  const reasons = [
+    total > SECOND_CONFIRMATION_ABOVE && `above ₹${SECOND_CONFIRMATION_ABOVE}`,
+    user.budget !== null && total > user.budget && `above the user's budget of ₹${user.budget}`,
+  ].filter(Boolean);
+  return reasons.length > 0 ? `₹${total} is ${reasons.join(" and ")}` : null;
+}
+
 // A fingerprint of exactly what the user was shown. If the dishes, prices or
 // address change, the fingerprint changes and the confirmation stops working.
 // The cart id is included because it is new after every order, so an old
@@ -47,7 +56,7 @@ export async function previewOrder(ctx: Ctx, user: User, input: PreviewInput = {
       ...confirmation,
       ...cart,
       delivery_address: user.address,
-      needs_second_confirmation: cart.total > SECOND_CONFIRMATION_ABOVE,
+      needs_second_confirmation: secondConfirmationReason(user, cart.total) !== null,
     };
   });
 }
@@ -89,13 +98,14 @@ export async function placeOrder(ctx: Ctx, user: User, input: { confirmation_id:
     refuseIf(cartProblems(user, full, ctx.now)[0]);
 
     const total = cartTotal(lines);
-    if (total > SECOND_CONFIRMATION_ABOVE && confirmation.step === 1) {
+    const reason = secondConfirmationReason(user, total);
+    if (reason && confirmation.step === 1) {
       const second = await issueConfirmation(tx, user, confirmation.cartHash, 2, ctx.now);
       return {
         result: "second_confirmation_required" as const,
         ...second,
         total,
-        message: `Not ordered yet. ₹${total} is above ₹${SECOND_CONFIRMATION_ABOVE}, so ask the user to confirm once more, then call place_order with this new confirmation id.`,
+        message: `Not ordered yet. ${reason}, so ask the user to confirm once more, then call place_order with this new confirmation id.`,
       };
     }
 

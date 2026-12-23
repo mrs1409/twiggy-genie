@@ -66,12 +66,37 @@ describe("preview and place", () => {
     await expectRefusal(previewOrder(at(), user), "CART_EMPTY");
   });
 
-  it("flags the profile budget but still allows the order", async () => {
-    user = await makeUser(at(), { budget: 200 });
+});
+
+describe("above the profile budget", () => {
+  // The dish costs Rs 286.
+  test.each([
+    [287, false],
+    [286, false],
+    [285, true],
+  ])("with a budget of %i, a second confirmation is needed: %s", async (budget, needed) => {
+    user = await makeUser(at(), { budget });
     await addToCart(at(), user, { dish_id: "D0002" });
     const preview = await previewOrder(at(), user);
-    expect(preview.over_budget).toBe(true);
-    expect((await confirm(preview)).result).toBe("placed");
+    expect(preview).toMatchObject({ over_budget: needed, needs_second_confirmation: needed });
+
+    const first = await confirm(preview);
+    if (first.result === "placed") return expect(needed).toBe(false);
+    expect(needed).toBe(true);
+    expect(first.message).toMatch(/above the user's budget of ₹285/);
+    expect(await orderCount()).toBe(0);
+    await expectRefusal(confirm(preview), "CONFIRMATION_USED");
+    expect((await confirm(first)).result).toBe("placed");
+    expect(await orderCount()).toBe(1);
+  });
+
+  it("asks once, not twice, when the total is also above Rs 2,000", async () => {
+    user = await makeUser(at(), { budget: 500 });
+    await cartCosting(2001);
+    const first = await confirm(await previewOrder(at(), user));
+    if (first.result !== "second_confirmation_required") throw new Error("expected a second confirmation");
+    expect(first.message).toMatch(/above ₹2000 and above the user's budget of ₹500/);
+    expect((await confirm(first)).result).toBe("placed");
   });
 });
 

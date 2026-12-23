@@ -94,7 +94,7 @@ export const cartItems = pgTable(
   ],
 );
 
-// Issued by preview_order. Step 2 is the extra confirmation above Rs 2000.
+// Issued by preview_order. Step 2 is the extra confirmation for an expensive order.
 export const confirmations = pgTable("confirmations", {
   id: text("id").primaryKey(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

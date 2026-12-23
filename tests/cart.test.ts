@@ -152,7 +152,18 @@ describe("budget", () => {
     expect(lowered.problems.map((p) => p.code)).toEqual(["OVER_MAX_TOTAL"]);
   });
 
-  it("only flags the profile budget", async () => {
+  it("forgets the limit when the last item is removed, but keeps the allergens", async () => {
+    const user = await makeUser(at());
+    const add = (extra = {}) => addToCart(at(), user, { dish_id: "D0001", ...extra });
+    await add({ max_total: 700, allergens: ["peanut"] });
+    await addToCart(at(), user, { dish_id: "D0002" });
+    const one = await addToCart(at(), user, { dish_id: "D0002", mode: "set", quantity: 0 });
+    expect(one.max_total).toBe(700); // one dish is left, so the limit still applies
+    const none = await add({ mode: "set", quantity: 0 });
+    expect(none).toMatchObject({ items: [], max_total: null, stated_allergens: ["peanut"] });
+  });
+
+  it("allows a cart above the profile budget, with a flag", async () => {
     const user = await makeUser(at(), { budget: 300 });
     const cart = await addToCart(at(), user, { dish_id: "D0001" });
     expect(cart).toMatchObject({ over_budget: true, budget: 300, problems: [] });

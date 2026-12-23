@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { carts, dishes, restaurants, type Dish, type Restaurant, type User } from "@/db/schema";
+import { rememberLimits } from "./cart";
 import type { Ctx } from "./context";
 import { DomainError } from "./errors";
 import { distanceKm, etaMinutes } from "./eta";
-import { dishProblem, normaliseAllergens } from "./food-rules";
+import { dishProblem } from "./food-rules";
 import { isOpenNow } from "./hours";
 import { searchInput, type SearchInput } from "./inputs";
 
@@ -54,10 +55,9 @@ function matchesQuery(query: string | undefined, d: Dish, r: Restaurant): boolea
 
 export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput) {
   const filters = searchInput.parse(input);
-  const avoid = [
-    ...normaliseAllergens(filters.exclude_allergens ?? []),
-    ...(await statedAllergens(ctx, user)),
-  ];
+  // Saved on the cart, so "no peanuts" said while searching still holds when ordering.
+  await rememberLimits(ctx, user, { allergens: filters.exclude_allergens });
+  const avoid = await statedAllergens(ctx, user);
 
   // One city is about 500 dishes, so we filter here with the same rule functions
   // the cart uses, rather than writing the rules a second time in SQL.

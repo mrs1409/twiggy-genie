@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, test } from "vitest";
 import restaurantData from "../data/restaurants.json";
 import type { Db } from "@/db/client";
 import type { User } from "@/db/schema";
-import { addToCart } from "@/domain/cart";
+import { addToCart, viewCart } from "@/domain/cart";
 import { getMenu, searchRestaurants } from "@/domain/catalog";
 import { createUser, issueToken, userFromToken } from "@/domain/users";
 import { expectRefusal, findDish, later, LUNCH, makeUser, testDb } from "./helpers";
@@ -110,6 +110,16 @@ describe("search", () => {
     const result = await searchRestaurants(at(new Date("2026-12-23T03:00:00+05:30")), user, {});
     expect(result.restaurants).toEqual([]);
     expect(result.note).toMatch(/Every restaurant in Bengaluru is closed/);
+  });
+
+  it("saves exclude_allergens, so the cart and later searches respect it", async () => {
+    const user = await makeUser(at());
+    await searchRestaurants(at(), user, { query: "dosa", exclude_allergens: ["milk"] });
+    expect((await viewCart(at(), user)).stated_allergens).toEqual(["dairy"]);
+    const dairy = await findDish(db, { contains: "dairy" });
+    await expectRefusal(addToCart(at(), user, { dish_id: dairy.id }), "ALLERGEN_BLOCKED");
+    const next = await searchRestaurants(at(), user, { limit: 20 });
+    expect(allDishes(next).filter((d) => d.allergens.includes("dairy"))).toEqual([]);
   });
 
   it("keeps avoiding an allergen stated earlier in the same order", async () => {

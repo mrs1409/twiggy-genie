@@ -116,7 +116,8 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput) {
       if (!line) throw new DomainError("DISH_NOT_IN_CART", `${dish.name} (${dish.id}) is not in the cart.`);
       await tx.delete(cartItems).where(and(eq(cartItems.cartId, cart.id), eq(cartItems.dishId, dish.id)));
       if (lines.length === 1) {
-        await tx.update(carts).set({ restaurantId: null }).where(eq(carts.id, cart.id));
+        // The price limit was for this meal. Allergens stay: forgetting one is unsafe.
+        await tx.update(carts).set({ restaurantId: null, maxTotal: null }).where(eq(carts.id, cart.id));
       }
       return;
     }

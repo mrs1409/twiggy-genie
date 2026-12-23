@@ -35,6 +35,15 @@
 - **Unit tests could not show a race**, because the in-process Postgres has a single connection.
   `npm run check:race` sends 10 simultaneous orders to Neon and confirms that only one is placed.
 
+### Changed after review
+
+- Allergens given to search are now saved on the cart. Before, "no peanuts" said while searching was forgotten
+  unless the client repeated it when adding.
+- A total above the profile budget now needs a second confirmation, like one above Rs 2,000. Before, it was only
+  flagged, which relied on the model to mention it.
+- Removing the last item clears the price limit, so an old "under 300" does not block the next meal. The stated
+  allergens stay, because forgetting one is unsafe.
+
 ### Known limits
 
 - Each request took 0.7 to 4.4 seconds from a laptop in India, because the database is in Ohio (us-east-2) and
