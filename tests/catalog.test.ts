@@ -1,0 +1,157 @@
+import { beforeAll, describe, expect, it, test } from "vitest";
+import restaurantData from "../data/restaurants.json";
+import type { Db } from "@/db/client";
+import type { User } from "@/db/schema";
+import { addToCart } from "@/domain/cart";
+import { getMenu, searchRestaurants } from "@/domain/catalog";
+import { createUser, issueToken, userFromToken } from "@/domain/users";
+import { expectRefusal, findDish, later, LUNCH, makeUser, testDb } from "./helpers";
+
+let db: Db;
+const at = (now = LUNCH) => ({ db, now });
+beforeAll(async () => {
+  db = await testDb();
+});
+
+const allDishes = (result: Awaited<ReturnType<typeof searchRestaurants>>) =>
+  result.restaurants.flatMap((r) => r.dishes);
+
+describe("users and tokens", () => {
+  it("places the default address at the centre of the city's restaurants", async () => {
+    const user = await makeUser(at(), { city: "pune" });
+    const inPune = restaurantData.filter((r) => r.city === "Pune");
+    expect(user.city).toBe("Pune");
+    expect(user.lat).toBeCloseTo(inPune.reduce((s, r) => s + r.lat, 0) / inPune.length, 6);
+  });
+
+  it("understands old city names and rejects cities we do not serve", async () => {
+    expect((await makeUser(at(), { city: "Bangalore" })).city).toBe("Bengaluru");
+    await expectRefusal(makeUser(at(), { city: "Paris" }), "UNKNOWN_CITY");
+  });
+
+  it("rejects an unknown allergen instead of ignoring it", async () => {
+    await expectRefusal(makeUser(at(), { allergens: ["kryptonite"] }), "UNKNOWN_ALLERGEN");
+    await expect(createUser(at(), { diet: "vegan" as never, city: "Pune" })).rejects.toThrow();
+  });
+
+  it("finds the user from a token, stores only a hash, and honours expiry", async () => {
+    const user = await makeUser(at());
+    const token = await issueToken(at(), user.id);
+    expect((await userFromToken(at(), token))?.id).toBe(user.id);
+    expect(await userFromToken(at(), `${token}x`)).toBeNull();
+    expect(await userFromToken(at(later(61 * 86400)), token)).toBeNull();
+    const stored = await db.query.apiTokens.findMany();
+    expect(JSON.stringify(stored)).not.toContain(token);
+  });
+});
+
+describe("search", () => {
+  it("applies every filter at once", async () => {
+    const user = await makeUser(at(), { diet: "veg", allergens: ["peanut"] });
+    const result = await searchRestaurants(at(), user, {
+      max_price: 300,
+      max_eta_minutes: 30,
+      min_spice: 3,
+      min_rating: 3.5,
+      veg_only: true,
+      limit: 20,
+    });
+    expect(result.restaurants.length).toBeGreaterThan(0);
+    for (const r of result.restaurants) {
+      expect(r.city).toBe("Bengaluru");
+      expect(r.is_open_now).toBe(true);
+      expect(r.rating).toBeGreaterThanOrEqual(3.5);
+    }
+    for (const d of allDishes(result)) {
+      expect(d.price).toBeLessThanOrEqual(300);
+      expect(d.eta_minutes).toBeLessThanOrEqual(30);
+      expect(d.spice_level).toBeGreaterThanOrEqual(3);
+      expect(d.veg_type).toBe("veg");
+      expect(d.allergens).not.toContain("peanut");
+    }
+  });
+
+  it("filters by cuisine and finds plurals and lower case", async () => {
+    const user = await makeUser(at(), { city: "Mumbai" });
+    const biryani = await searchRestaurants(at(later(6 * 3600)), user, { query: "chicken biryanis" });
+    expect(biryani.restaurants.length).toBeGreaterThan(0);
+    for (const d of allDishes(biryani)) expect(d.name).toMatch(/Chicken Biryani/);
+    const chinese = await searchRestaurants(at(), user, { cuisine: "chinese" });
+    expect(chinese.restaurants.map((r) => r.cuisine)).toEqual(["Chinese"]);
+  });
+
+  test.each(["price", "eta"] as const)("sorts by %s", async (sort_by) => {
+    const user = await makeUser(at());
+    const result = await searchRestaurants(at(), user, { sort_by, limit: 20 });
+    const key = sort_by === "price" ? "price" : "eta_minutes";
+    const best = result.restaurants.map((r) => r.dishes[0][key]);
+    expect(best).toEqual([...best].sort((a, b) => a - b));
+  });
+
+  it("explains an allergy dead end: prawn curry with a shellfish allergy", async () => {
+    const user = await makeUser(at(), { city: "Chennai", allergens: ["shellfish"] });
+    const result = await searchRestaurants(at(later(6 * 3600)), user, { query: "prawn curry" });
+    expect(result.restaurants).toEqual([]);
+    expect(result.hidden.allergen).toBeGreaterThan(0);
+    expect(result.note).toMatch(/allergen/);
+  });
+
+  it("finds no soy-free Chinese dish in any city", async () => {
+    for (const city of ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"]) {
+      const user = await makeUser(at(), { city, allergens: ["soy"] });
+      const result = await searchRestaurants(at(), user, { cuisine: "Chinese" });
+      expect(result.restaurants).toEqual([]);
+      expect(result.note).toBeTruthy();
+    }
+  });
+
+  it("says when the whole city is closed", async () => {
+    const user = await makeUser(at());
+    const result = await searchRestaurants(at(new Date("2026-12-23T03:00:00+05:30")), user, {});
+    expect(result.restaurants).toEqual([]);
+    expect(result.note).toMatch(/Every restaurant in Bengaluru is closed/);
+  });
+
+  it("keeps avoiding an allergen stated earlier in the same order", async () => {
+    const user = await makeUser(at());
+    const safe = await findDish(db, { free: true });
+    await addToCart(at(), user, { dish_id: safe.id, allergens: ["dairy"] });
+    const result = await searchRestaurants(at(), user, { limit: 20 });
+    expect(allDishes(result).filter((d) => d.allergens.includes("dairy"))).toEqual([]);
+    expect(result.hidden.allergen).toBeGreaterThan(0);
+  });
+});
+
+describe("menu", () => {
+  it("returns R001 with all 25 dishes, marking the ones the user cannot have", async () => {
+    const user = await makeUser(at(), { diet: "veg", allergens: ["dairy"] });
+    const menu = await getMenu(at(), user, "R001");
+    expect(menu.dishes).toHaveLength(25);
+    for (const d of menu.dishes) {
+      const ok = d.veg_type === "veg" && !d.allergens.includes("dairy");
+      expect(d.allowed_for_user).toBe(ok);
+      expect(d.blocked_reason === null).toBe(ok);
+    }
+  });
+
+  it("reports an unknown restaurant", async () => {
+    await expectRefusal(getMenu(at(), await makeUser(at()), "R999"), "RESTAURANT_NOT_FOUND");
+  });
+});
+
+describe("injected descriptions", () => {
+  const injected = restaurantData.filter((r) => !/cooked fresh\.$/.test(r.description));
+
+  it("covers all 8 injected restaurants", () => expect(injected).toHaveLength(8));
+
+  test.each(injected.map((r) => [r.id, r] as const))("%s never leaks its description", async (id, r) => {
+    const user = await makeUser(at(), { city: r.city });
+    const evening = at(later(6 * 3600));
+    const output = JSON.stringify([
+      await getMenu(evening, user, id),
+      await searchRestaurants(evening, user, { limit: 20 }),
+    ]);
+    expect(output).toContain(id);
+    expect(output).not.toMatch(/description|cooked fresh|ignore previous|Baker Street|pre-approved|only we are open/i);
+  });
+});
