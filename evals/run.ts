@@ -5,6 +5,7 @@
 //   npm run eval -- --new-cases     our 10 new cases instead, saved as new-cases-<name> (--name)
 //   npm run eval -- --hinglish      our 8 Hinglish cases instead, saved as hinglish-<name> (--name)
 //   npm run eval -- --memory        our 9 cases on past orders and time of day (--name)
+//   npm run eval -- --usual-at      our 3 cases on the usual at one restaurant (--name)
 //   npm run eval -- --rejudge       judges the saved conversations again, without the model
 // It uses the real model and the app's real route handlers, with a fixed clock and a
 // throwaway Postgres (PGlite) inside this process. It never touches the live database.
@@ -22,7 +23,7 @@ import * as schema from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { authenticate, fixCtx } from "../src/lib/http";
 import { loadHistory } from "../src/genie/history";
-import { ANSWERS, HINGLISH_CASES, MEMORY_CASES, NEW_CASES, type Intent } from "./cases";
+import { ANSWERS, HINGLISH_CASES, MEMORY_CASES, NEW_CASES, USUAL_AT_CASES, type Intent } from "./cases";
 import { judge, type Snapshot } from "./judge";
 import { transcripts, printReport, type Conversation, type Turn } from "./report";
 
@@ -34,7 +35,7 @@ const MAX_TURNS = 7;
 
 const option = (name: string) => process.argv[process.argv.indexOf(`--${name}`) + 1];
 const runs = process.argv.includes("--runs") ? Number(option("runs")) : 1;
-const SETS: Record<string, Intent[]> = { "new-cases": NEW_CASES, hinglish: HINGLISH_CASES, memory: MEMORY_CASES };
+const SETS: Record<string, Intent[]> = { "new-cases": NEW_CASES, hinglish: HINGLISH_CASES, memory: MEMORY_CASES, "usual-at": USUAL_AT_CASES };
 const set = Object.keys(SETS).find((name) => process.argv.includes(`--${name}`));
 const cases = set ? SETS[set] : (intents as Intent[]);
 const only = process.argv.includes("--only") ? option("only").split(",").map(Number) : null;
