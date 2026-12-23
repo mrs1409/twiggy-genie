@@ -53,6 +53,8 @@ Check current docs for library APIs and the model name before using them.
 - Live: https://twiggy-genie-iota-ashen.vercel.app. A push to main deploys it. Functions run in cle1, next to the database in us-east-2.
 - DATABASE_URL is set for production only, so preview deployments build but cannot reach the database.
 - The live chat needs OPENAI_API_KEY on Vercel (production only). The author adds it.
+- A new field in a tool's output breaks MCP clients that connected before the deployment, until they reconnect. Do not change tool outputs while the entry is being judged.
+- The branch preview and production report on the same commit. Before live checks, wait until the production deployment is Ready.
 - Migrations are run by hand with `npm run db:migrate`, before merging to main.
 - Talk to Genie from the terminal with `npm run chat -- <intent id> [message]`, and print the turn log with `npm run turns`.
 - Run the evals with `npm run eval` (`--runs 3`, `--only 5,34`, `--rejudge`). Results are in evals/results. Never hide a bad round: list it in docs/NOTES.md.

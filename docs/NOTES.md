@@ -289,6 +289,10 @@ evals/results has the final round. Earlier ones are in the git history.
 - **The new rule made Genie ask a needless question (intent 14, case 101).** For "a vegetarian dinner" it searched for a cuisine
   that does not exist ("Indian"), found nothing, searched again, and was then not allowed to pick. The tool description now
   says to use the cuisine filter only if the user names one.
+- **The live check failed once, during the deployment.** It read the tool list from the old version and then called the new
+  one, whose cart has a new field. MCP clients check results against the schema they read when they connected. It passed as
+  soon as the new version was live. So an assistant that is connected while we add an output field has to reconnect, and we
+  should not change the tools' output while the entry is being judged.
 - **Two tests timed out after 72 minutes.** The laptop had run out of battery and slept in the middle of a test run. The same
   tests passed when run again.
 
