@@ -1,8 +1,8 @@
 import { revokeToken } from "@/domain/users";
-import { bearerToken, route } from "@/lib/http";
+import { requestToken, route, sessionResponse } from "@/lib/http";
 
 // Ends only the token that was sent. Other devices stay logged in.
 export const POST = route(async ({ ctx, request }) => {
-  await revokeToken(ctx, bearerToken(request)!);
-  return { logged_out: true };
+  await revokeToken(ctx, requestToken(request)!);
+  return sessionResponse("", { logged_out: true });
 });

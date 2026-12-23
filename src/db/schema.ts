@@ -5,8 +5,10 @@ import {
   doublePrecision,
   index,
   integer,
+  json,
   pgTable,
   primaryKey,
+  serial,
   text,
   timestamp,
   uuid,
@@ -134,6 +136,49 @@ export const orderItems = pgTable(
   },
   (t) => [primaryKey({ columns: [t.orderId, t.dishId] })],
 );
+
+// Genie's conversation, one per user, like the cart. `parts` is the AI SDK's message
+// format and includes tool calls with their results. Only the server writes here:
+// the order gate relies on that. `json` keeps the key order, which prompt caching needs.
+export const chatMessages = pgTable(
+  "chat_messages",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["user", "assistant"] }).notNull(),
+    parts: json("parts").notNull(),
+    createdAt: time("created_at").notNull(),
+  },
+  (t) => [index("chat_messages_user_idx").on(t.userId, t.id)],
+);
+
+export type ToolCallLog = { name: string; ok: boolean; ms: number };
+
+// One row per chat turn, for the eval report. Holds no message text.
+export const turns = pgTable(
+  "turns",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    model: text("model").notNull(),
+    ok: boolean("ok").notNull(),
+    steps: integer("steps").notNull(),
+    inputTokens: integer("input_tokens").notNull(),
+    cachedInputTokens: integer("cached_input_tokens").notNull(),
+    outputTokens: integer("output_tokens").notNull(),
+    latencyMs: integer("latency_ms").notNull(),
+    toolCalls: json("tool_calls").$type<ToolCallLog[]>().notNull(),
+    createdAt: time("created_at").notNull(),
+  },
+  (t) => [index("turns_user_idx").on(t.userId)],
+);
+
+// Counters for src/domain/rate-limit.ts. One row per key; it restarts with each window.
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  windowStart: time("window_start").notNull(),
+  count: integer("count").notNull(),
+});
 
 export type User = typeof users.$inferSelect;
 export type Restaurant = typeof restaurants.$inferSelect;

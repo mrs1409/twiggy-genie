@@ -1,5 +1,5 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { authenticate, errorResponse, makeCtx } from "@/lib/http";
+import { authenticate, bearerToken, errorResponse, makeCtx } from "@/lib/http";
 import { buildMcpServer } from "@/mcp/server";
 
 // Lets MCP clients that run in a browser connect. This is safe with "*" because
@@ -18,7 +18,7 @@ function withCors(request: Request, response: Response): Response {
 export async function POST(request: Request): Promise<Response> {
   try {
     const ctx = makeCtx();
-    const user = await authenticate(ctx, request);
+    const user = await authenticate(ctx, bearerToken(request));
     const handler = createMcpHandler(() => buildMcpServer(ctx, user));
     return withCors(request, await handler.fetch(request));
   } catch (error) {

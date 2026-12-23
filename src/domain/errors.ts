@@ -23,6 +23,7 @@ const STATUS = {
   CONFIRMATION_EXPIRED: 409,
   CONFIRMATION_USED: 409,
   CANNOT_CANCEL: 409,
+  RATE_LIMITED: 429,
 } as const;
 
 export type ErrorCode = keyof typeof STATUS;
@@ -34,6 +35,7 @@ export class DomainError extends Error {
   constructor(
     readonly code: ErrorCode,
     message: string,
+    readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.status = STATUS[code];

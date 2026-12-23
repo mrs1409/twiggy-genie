@@ -15,6 +15,7 @@ import {
   type SignUpInput,
 } from "./inputs";
 import { hashPassword, passwordMatches } from "./passwords";
+import { useLimit } from "./rate-limit";
 
 const CITY_ALIASES: Record<string, string> = {
   bangalore: "bengaluru",
@@ -80,6 +81,7 @@ export async function signUp(ctx: Ctx, input: SignUpInput): Promise<User> {
 
 export async function logIn(ctx: Ctx, input: LoginInput): Promise<User> {
   const { email, password } = loginInput.parse(input);
+  await useLimit(ctx, "loginPerEmail", email);
   const [user] = await ctx.db.select().from(users).where(eq(users.email, email));
   // One message for both cases, so it does not reveal which emails exist.
   if (!(await passwordMatches(password, user?.passwordHash ?? null))) {

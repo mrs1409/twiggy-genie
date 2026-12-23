@@ -1,7 +1,10 @@
+import { useLimit } from "@/domain/rate-limit";
 import { describeUser, issueToken, logIn } from "@/domain/users";
-import { publicRoute, readBody } from "@/lib/http";
+import { clientIp, publicRoute, readBody, sessionResponse } from "@/lib/http";
 
 export const POST = publicRoute(async ({ ctx, request }) => {
+  await useLimit(ctx, "loginPerIp", clientIp(request));
   const user = await logIn(ctx, await readBody(request));
-  return { token: await issueToken(ctx, user.id), user: describeUser(user) };
+  const token = await issueToken(ctx, user.id);
+  return sessionResponse(token, { token, user: describeUser(user) });
 });
