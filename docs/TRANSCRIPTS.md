@@ -2,7 +2,7 @@
 
 Seven sample intents, typed by hand on 23 Dec 2026 against the real model (gpt-6-luna) and the real database, with
 `npm run chat`. Each starts as a new user with the intent's profile. Tool results are shortened. Times are from a laptop in
-India to a database in Ohio, so most of each turn is network time.
+India to a database in Ohio, so about half of each turn is network time.
 
 We improved the prompt and one refusal message during this session. The conversations are shown as they happened, including
 the clumsy parts. The last section repeats two cases with the final version.
