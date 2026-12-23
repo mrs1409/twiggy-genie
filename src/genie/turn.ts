@@ -40,7 +40,7 @@ export async function runTurn(ctx: Ctx, user: User, token: string, text: string)
   const result = streamText({
     model: getModel(),
     providerOptions: modelOptions,
-    instructions: systemPrompt(user, ctx.now, await foodOnOffer(ctx, user), latestOrder),
+    instructions: systemPrompt({ user, now: ctx.now, message: text, onOffer: await foodOnOffer(ctx, user), latestOrder }),
     messages: await convertToModelMessages([...history, message], { tools, ignoreIncompleteToolCalls: true }),
     tools,
     maxOutputTokens: 2000,

@@ -7,8 +7,12 @@ import { CartPanel } from "./cart-panel";
 import { Message } from "./message";
 import { OrderStatus, useLiveOrder } from "./order-status";
 import type { Cart, Order, Profile } from "./types";
+import { canReadAloud, findRecognition, listen, readAloud, stopReading, type VoiceLanguage } from "./voice";
 
-const EXAMPLES = ["Something spicy under ₹300", "Paneer for two", "A quick breakfast"];
+const EXAMPLES = ["Something spicy under ₹300", "Paneer for two", "Kuch meetha khilao"];
+const MAX_LENGTH = 500;
+
+const textOf = (message: UIMessage) => message.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ").trim();
 
 // Sends only the new text. The server has the rest of the conversation.
 const transport = new DefaultChatTransport({
@@ -21,12 +25,25 @@ const transport = new DefaultChatTransport({
 type Props = { profile: Profile; history: UIMessage[]; onLogOut: () => void };
 
 export function Chat({ profile, history, onLogOut }: Props) {
-  const { messages, sendMessage, setMessages, status, error } = useChat({ messages: history, transport });
+  const [reading, setReading] = useState(false);
+  const { messages, sendMessage, setMessages, status, error } = useChat({
+    messages: history,
+    transport,
+    onFinish: ({ message }) => {
+      if (reading && textOf(message)) setVoiceNote(readAloud(textOf(message)));
+    },
+  });
   const [draft, setDraft] = useState("");
   const [cart, setCart] = useState<Cart | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
   const liveOrder = useLiveOrder(orderId);
   const end = useRef<HTMLDivElement>(null);
+
+  const [language, setLanguage] = useState<VoiceLanguage>("en-IN");
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const stopListening = useRef<() => void>(undefined);
+  const Recogniser = findRecognition();
   const busy = status === "submitted" || status === "streaming";
 
   // Every finished tool call may have changed the cart or the orders, so reload both.
@@ -48,8 +65,47 @@ export function Chat({ profile, history, onLogOut }: Props) {
     end.current?.scrollIntoView({ block: "end" });
   }, [messages, status]);
 
+  useEffect(
+    () => () => {
+      stopListening.current?.();
+      stopReading();
+    },
+    [],
+  );
+
+  // What is heard only goes into the box, after what is already there. The user reads
+  // it and presses Send, so a misheard "yes" cannot order.
+  function speak() {
+    if (listening) return stopListening.current?.();
+    if (!Recogniser) return;
+    stopReading(); // or Genie would hear itself
+    setVoiceNote(null);
+    setListening(true);
+    const typed = draft.trim();
+    stopListening.current = listen(Recogniser, language, {
+      onText: (heard) => setDraft(`${typed} ${heard.trim()}`.trim().slice(0, MAX_LENGTH)),
+      onEnd: (problem) => {
+        setListening(false);
+        setVoiceNote(problem);
+      },
+    });
+  }
+
+  function toggleReading(on: boolean) {
+    setReading(on);
+    // Speaking right after the click also shows that it works; some phones require it.
+    if (on) setVoiceNote(readAloud("I will read my replies aloud."));
+    else {
+      stopReading();
+      setVoiceNote(null);
+    }
+  }
+
   function send(text: string) {
     if (busy || !text.trim()) return;
+    stopListening.current?.();
+    stopReading();
+    setVoiceNote(null);
     void sendMessage({ text: text.trim() });
     setDraft("");
   }
@@ -117,14 +173,47 @@ export function Chat({ profile, history, onLogOut }: Props) {
         >
           <input
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            maxLength={500}
-            placeholder="Tell Genie what you want"
+            onChange={(event) => {
+              stopListening.current?.(); // typing takes over
+              setDraft(event.target.value);
+            }}
+            maxLength={MAX_LENGTH}
+            placeholder={listening ? "Listening…" : "Tell Genie what you want"}
             aria-label="Message"
             autoFocus
           />
+          {Recogniser && (
+            <button type="button" className={listening ? "listening" : "plain"} onClick={speak} disabled={busy} aria-pressed={listening}>
+              {listening ? "Stop" : "🎤 Speak"}
+            </button>
+          )}
           <button disabled={busy || !draft.trim()}>Send</button>
         </form>
+        <div className="voice muted">
+          {Recogniser ? (
+            <label>
+              I speak{" "}
+              <select value={language} onChange={(event) => setLanguage(event.target.value as VoiceLanguage)} disabled={listening}>
+                <option value="en-IN">English</option>
+                <option value="hi-IN">हिंदी / Hindi</option>
+              </select>
+            </label>
+          ) : (
+            <span>This browser has no speech recognition, so please type. Chrome, Edge and Safari have it.</span>
+          )}
+          {canReadAloud() ? (
+            <label>
+              <input type="checkbox" checked={reading} onChange={(event) => toggleReading(event.target.checked)} /> Read replies aloud
+            </label>
+          ) : (
+            <span>This browser cannot read replies aloud.</span>
+          )}
+          {voiceNote && (
+            <span className="warning" role="status">
+              {voiceNote}
+            </span>
+          )}
+        </div>
       </main>
 
       <aside>
