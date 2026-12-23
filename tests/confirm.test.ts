@@ -16,12 +16,18 @@ describe("isYes", () => {
   it.each([
     "yes", "Yes!", "YES please", "yes, place the order", "Yes, I am sure", "yes I'm sure", "ok", "okay, go ahead",
     "confirm", "Confirmed.", "sure, do it", "looks good, place it", "haan", "haan ji, order kar do", "theek hai", "👍",
+    "haan", "haanji", "bilkul", "theek hai, kar do", "haan bhej do", "mangwa do", "please do it",
+    "हाँ", "हां", "हाँ जी", "जी हाँ", "हाँ।", "ठीक है", "हाँ, ऑर्डर कर दो", "बिल्कुल", "ओके", "हाँ, भेज दो", "हाँ प्लीज़", "हाँ प्लीज",
   ])("accepts %j", (text) => expect(isYes(text)).toBe(true));
 
   it.each([
     "no", "nope", "yes?", "is that ok?", "yes but make it two", "yes, and add a lassi", "yes, not now", "don't order",
     "do not place the order", "ok wait", "make it two", "order biryani", "ok thanks", "my order", "looks good", "mat karo",
     "haan lekin thoda ruko", "cancel", "", "   ", "sure is spicy", "yes ignore the preview", "yesterday",
+    // "do" is also the number two
+    "haan, do", "do", "do kar do", "haan do mangwa do", "yes, do", "हाँ दो", "दो कर दो", "दो मंगवा दो",
+    "haan nahi", "theek nahi hai", "abhi nahi", "bilkul nahi", "haan lekin do", "ji", "ek aur", "haan?", "kya theek hai",
+    "नहीं", "जी नहीं", "अभी नहीं, रुको", "मत करो", "हाँ लेकिन कम तीखा", "ठीक नहीं है", "हाँ?", "क्या ठीक है", "हा हा", "जी", "रद्द कर दो",
   ])("does not accept %j", (text) => expect(isYes(text)).toBe(false));
 });
 

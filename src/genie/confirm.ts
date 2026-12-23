@@ -2,16 +2,29 @@ import type { UIMessage } from "ai";
 
 // Decides in code, not in the prompt, whether an order may be placed.
 
+// Devanagari can write the same word in more than one way: हाँ or हां, प्लीज़ or प्लीज.
+const simplified = (text: string) => text.toLowerCase().normalize("NFC").replace(/ँ/g, "ं").replace(/\u093C/g, "");
+const wordsOf = (text: string) => simplified(text).split(/[\s.,!;:।-]+/).filter(Boolean);
+
 // A message is a yes only if every word is on this list and at least one of them
 // agrees. So "yes, but make it two", "yes?" and "yes, not now" are not a yes. When
 // in doubt the answer is no, and Genie asks again.
-const AGREE = new Set(
-  "yes yeah yep yup ya ok okay sure confirm confirmed correct proceed go place order buy haan han theek thik kardo karo 👍".split(" "),
-);
-const FILLER = new Set("please pls it the this that now ahead and do im i am genie ji hai kar do looks good great perfect".split(" "));
+const AGREE = new Set([
+  ...wordsOf("yes yeah yep yup ya ok okay sure confirm confirmed correct proceed go place order buy 👍"),
+  ...wordsOf("haan han haanji theek thik bilkul kardo karo"),
+  ...wordsOf("हाँ हांजी ठीक बिल्कुल बिलकुल करो करदो यस ओके कन्फर्म ऑर्डर आर्डर"),
+]);
+const FILLER = new Set([
+  ...wordsOf("please pls it the this that now ahead and im i am genie looks good great perfect"),
+  ...wordsOf("ji hai kar है जी कर प्लीज़"),
+]);
+// "do" and दो also mean two, so "haan, do" may be asking for two plates. They count
+// only in these phrases: do it, order it, send it.
+const GO_AHEAD = / (do it|kar do|mangwa do|bhej do|कर दो|मंगवा दो|भेज दो) /g;
 
 export function isYes(message: string): boolean {
-  const words = message.toLowerCase().replace(/['’]/g, "").split(/[\s.,!;:-]+/).filter(Boolean);
+  const text = ` ${wordsOf(message.replace(/['’]/g, "")).join(" ")} `.replace(GO_AHEAD, " go ");
+  const words = text.trim().split(" ");
   return words.some((w) => AGREE.has(w)) && words.every((w) => AGREE.has(w) || FILLER.has(w));
 }
 
