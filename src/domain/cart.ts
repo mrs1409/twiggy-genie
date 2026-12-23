@@ -18,7 +18,7 @@ import { isOpenNow } from "./hours";
 import { addToCartInput, MAX_QUANTITY, type AddToCartInput } from "./inputs";
 
 export type Line = { dish: Dish; quantity: number };
-export type FullCart = { cart: Cart; restaurant: Restaurant | null; lines: Line[] };
+export type FullCart = { cart: Cart; restaurant: Restaurant | null; menu: Dish[]; lines: Line[] };
 
 export const cartTotal = (lines: Line[]) => lines.reduce((sum, l) => sum + l.dish.price * l.quantity, 0);
 
@@ -33,9 +33,10 @@ async function loadContents(db: Db, cart: Cart): Promise<FullCart> {
     .innerJoin(dishes, eq(dishes.id, cartItems.dishId))
     .where(eq(cartItems.cartId, cart.id))
     .orderBy(dishes.id);
-  if (!cart.restaurantId) return { cart, restaurant: null, lines };
+  if (!cart.restaurantId) return { cart, restaurant: null, menu: [], lines };
   const [restaurant] = await db.select().from(restaurants).where(eq(restaurants.id, cart.restaurantId));
-  return { cart, restaurant, lines };
+  const menu = await db.select().from(dishes).where(eq(dishes.restaurantId, cart.restaurantId)).orderBy(dishes.id);
+  return { cart, restaurant, menu, lines };
 }
 
 // Creates the cart if needed and locks its row until the transaction ends, so
@@ -166,6 +167,18 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput) {
   return viewCart(ctx, user);
 }
 
+// Many menus list the same name more than once. This says which one is in the cart,
+// or null if the name alone is clear. Only dishes this user may have are compared.
+function sameNameNote(user: User, { cart, menu }: FullCart, dish: Dish): string | null {
+  const facts = (d: Dish) => `₹${d.price}, spice level ${d.spiceLevel} of 5`;
+  const others = menu.filter(
+    (d) => d.name === dish.name && facts(d) !== facts(dish) && !dishProblem(user, cart.statedAllergens, d),
+  );
+  if (others.length === 0) return null;
+  const list = [...new Set(others.map(facts))].join("; ");
+  return `This one is ${facts(dish)}. Also called ${dish.name} here: ${list}.`;
+}
+
 export function describeCart(user: User, full: FullCart, now: Date) {
   const { cart, restaurant, lines } = full;
   const total = cartTotal(lines);
@@ -177,6 +190,7 @@ export function describeCart(user: User, full: FullCart, now: Date) {
       quantity: l.quantity,
       unit_price: l.dish.price,
       line_total: l.dish.price * l.quantity,
+      note: sameNameNote(user, full, l.dish),
     })),
     total,
     eta_minutes: restaurant && lines.length > 0 ? cartEta(user, restaurant, lines) : null,
@@ -192,7 +206,7 @@ export async function viewCart(ctx: Ctx, user: User) {
   const [cart] = await ctx.db.select().from(carts).where(eq(carts.userId, user.id));
   if (!cart) {
     const empty: Cart = { id: "", userId: user.id, restaurantId: null, statedAllergens: [], maxTotal: null };
-    return describeCart(user, { cart: empty, restaurant: null, lines: [] }, ctx.now);
+    return describeCart(user, { cart: empty, restaurant: null, menu: [], lines: [] }, ctx.now);
   }
   return describeCart(user, await loadContents(ctx.db, cart), ctx.now);
 }

@@ -53,5 +53,6 @@ function summary(output: any): string {
   if (output.result === "second_confirmation_required") return `NOT ORDERED, second confirmation: ${output.message}`;
   const order = output.order ?? output;
   const items = order.items.map((i: any) => `${i.quantity} x ${i.name}`).join(", ") || "empty";
-  return `${order.status ?? (output.confirmation_id ? "preview" : "cart")}: ${items}, ₹${order.total}, ${order.eta_minutes ?? "-"} min`;
+  const notes = order.items.map((i: any) => (i.note ? ` [${i.note}]` : "")).join("");
+  return `${order.status ?? (output.confirmation_id ? "preview" : "cart")}: ${items}, ₹${order.total}, ${order.eta_minutes ?? "-"} min${notes}`;
 }

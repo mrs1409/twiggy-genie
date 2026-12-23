@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, test } from "vitest";
 import type { Db } from "@/db/client";
-import { users } from "@/db/schema";
+import { dishes, users } from "@/db/schema";
 import { addToCart, clearCart, viewCart } from "@/domain/cart";
 import { expectRefusal, findDish, LUNCH, makeUser, testDb } from "./helpers";
 
@@ -186,5 +186,35 @@ describe("isolation", () => {
     await addToCart(at(), user, { dish_id: dairy.id });
     const [changed] = await db.update(users).set({ allergens: ["dairy"] }).where(eq(users.id, user.id)).returning();
     expect((await viewCart(at(), changed)).problems.map((p) => p.code)).toEqual(["ALLERGEN_BLOCKED"]);
+  });
+});
+
+describe("dishes that share a name", () => {
+  // Gives two dishes of R001 the same name, and returns the note on the first one.
+  async function noteWhen(second: Partial<typeof dishes.$inferInsert>, profile = {}) {
+    const base = { name: "Twin Dosa", price: 200, spiceLevel: 1, vegType: "veg", jainFriendly: true, allergens: [] } as const;
+    await db.update(dishes).set({ name: "Other" }).where(and(eq(dishes.restaurantId, "R001"), eq(dishes.name, "Twin Dosa")));
+    await db.update(dishes).set({ ...base, allergens: [] }).where(eq(dishes.id, "D0010"));
+    await db.update(dishes).set({ ...base, allergens: [], ...second }).where(eq(dishes.id, "D0011"));
+    const cart = await addToCart(at(), await makeUser(at(), profile), { dish_id: "D0010" });
+    return cart.items[0].note;
+  }
+
+  it("says what differs: spice level and price", async () => {
+    expect(await noteWhen({ spiceLevel: 4, price: 240 })).toBe(
+      "This one is ₹200, spice level 1 of 5. Also called Twin Dosa here: ₹240, spice level 4 of 5.",
+    );
+    expect(await noteWhen({ spiceLevel: 4 })).toMatch(/spice level 4/);
+    expect(await noteWhen({ price: 240 })).toMatch(/₹240/);
+  });
+
+  it("says nothing if the name is unique or nothing differs", async () => {
+    expect(await noteWhen({ name: "Single Dosa", price: 240 })).toBeNull();
+    expect(await noteWhen({})).toBeNull();
+  });
+
+  it("does not mention a twin the user cannot have", async () => {
+    expect(await noteWhen({ price: 240, allergens: ["peanut"] }, { allergens: ["peanut"] })).toBeNull();
+    expect(await noteWhen({ price: 240, vegType: "nonveg" }, { diet: "veg" })).toBeNull();
   });
 });

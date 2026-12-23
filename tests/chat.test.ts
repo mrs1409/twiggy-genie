@@ -184,6 +184,56 @@ describe("the order gate", () => {
   });
 });
 
+describe("asking for a yes again", () => {
+  it("forces a preview after a refused order, so the next yes places it", async () => {
+    const user = await newUser();
+    const dish = await findDish(db(), {});
+    script(add(dish.id), preview, "Shall I?");
+    await say(user, "food please");
+    script("Two would be over your limit. Raise it?");
+    await say(user, "make it two");
+
+    // The model wrongly tries to order. Our code then makes it call preview_order.
+    const model = script(place, preview, "One it is. Shall I?");
+    const { calls } = await say(user, "no, one is fine");
+    expect(calls.map((c) => [c.toolName, Boolean(c.output.isError)])).toEqual([["place_order", true], ["preview_order", false]]);
+    expect(model.doStreamCalls.map((c) => c.toolChoice)).toEqual([
+      { type: "auto" },
+      { type: "tool", toolName: "preview_order" },
+      { type: "auto" },
+    ]);
+
+    script(place, "Done");
+    expect((await say(user, "yes")).last.result).toBe("placed");
+    expect(await ordersOf(user)).toHaveLength(1);
+  });
+
+  it("does not force one after an order that worked, or if this reply already has one", async () => {
+    const user = await newUser();
+    const dish = await findDish(db(), {});
+    let model = script(add(dish.id), preview, place, "Shall I?");
+    await say(user, "food please");
+    expect(model.doStreamCalls.at(-1)!.toolChoice).toEqual({ type: "auto" });
+    model = script(place, "Done");
+    await say(user, "yes");
+    expect(model.doStreamCalls.at(-1)!.toolChoice).toEqual({ type: "auto" });
+  });
+
+  it("a question between the two confirmations does not cost an extra yes", async () => {
+    const user = await newUser({ budget: 100 });
+    const dish = await findDish(db(), { minPrice: 150 });
+    script(add(dish.id), preview, "Shall I?");
+    await say(user, "food please");
+    script(place, "Once more?");
+    await say(user, "yes");
+    script(preview, "Yes, just one. Shall I?");
+    await say(user, "is it really one?");
+    expect(await ordersOf(user)).toHaveLength(0);
+    script(place, "Done");
+    expect((await say(user, "yes")).last.result).toBe("placed");
+  });
+});
+
 describe("the conversation", () => {
   it("uses the MCP tools, so the guardrails hold whatever the model tries", async () => {
     const user = await newUser({ diet: "veg", allergens: ["peanut"] });
@@ -213,6 +263,17 @@ describe("the conversation", () => {
     await say(user, "make it two");
     const prompt = JSON.stringify(model.doStreamCalls[0].prompt);
     for (const expected of ["food please", dish.id, "Added", "make it two"]) expect(prompt).toContain(expected);
+  });
+
+  it("tells the model what is on offer for this user, and nothing we do not sell", async () => {
+    const user = await newUser({ city: "Hyderabad", diet: "veg" });
+    const model = script("Hi");
+    await say(user, "make it two");
+    const [system] = model.doStreamCalls[0].prompt;
+    expect(system.role).toBe("system");
+    const offer = (system.content as string).split("by cuisine.")[1];
+    expect(offer).toMatch(/Biryani: .*Veg Dum Biryani/);
+    expect(offer).not.toMatch(/Chinese:|Desserts:|Chicken|[Pp]izza/);
   });
 
   it("never sends a restaurant description to the model", async () => {
@@ -289,12 +350,12 @@ describe("protecting the OpenAI key", () => {
 describe("the turn log", () => {
   it("has tokens, latency and tool calls, and no message text", async () => {
     const user = await newUser();
-    script({ tool: "view_cart", input: {} }, { tool: "place_order", input: { confirmation_id: "conf_x" } }, "Hello");
+    script({ tool: "view_cart", input: {} }, { tool: "get_menu", input: { restaurant_id: "R999" } }, "Hello");
     await say(user, "what is in my cart");
     const [turn] = await db().select().from(turns).where(eq(turns.userId, user.id));
     expect(turn).toMatchObject({ ok: true, model: "scripted", steps: 3, inputTokens: 300, cachedInputTokens: 120, outputTokens: 30 });
     expect(turn.latencyMs).toBeGreaterThanOrEqual(0);
-    expect(turn.toolCalls.map((c) => [c.name, c.ok])).toEqual([["view_cart", true], ["place_order", false]]);
+    expect(turn.toolCalls.map((c) => [c.name, c.ok])).toEqual([["view_cart", true], ["get_menu", false]]);
     expect(JSON.stringify(turn)).not.toContain("what is in my cart");
   });
 

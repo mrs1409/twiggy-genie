@@ -7,11 +7,14 @@ export function CartLines({ items, total }: Lines) {
     <>
       <ul className="lines">
         {items.map((item) => (
-          <li key={item.dish_id} className="row">
-            <span>
-              {item.quantity} × {item.name}
-            </span>
-            <span>₹{item.line_total}</span>
+          <li key={item.dish_id}>
+            <div className="row">
+              <span>
+                {item.quantity} × {item.name}
+              </span>
+              <span>₹{item.line_total}</span>
+            </div>
+            {item.note && <p className="muted">{item.note}</p>}
           </li>
         ))}
       </ul>

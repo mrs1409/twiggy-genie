@@ -45,18 +45,40 @@ async function issueConfirmation(tx: Db, user: User, cartHash: string, step: 1 |
   return { confirmation_id: id, expires_at: expiresAt.toISOString() };
 }
 
+// True if the user already gave the first yes for exactly this cart, and the second
+// confirmation from it is still unused and valid.
+async function firstYesGiven(tx: Db, user: User, cartHash: string, now: Date): Promise<boolean> {
+  const [open] = await tx
+    .select({ id: confirmations.id })
+    .from(confirmations)
+    .where(
+      and(
+        eq(confirmations.userId, user.id),
+        eq(confirmations.cartHash, cartHash),
+        eq(confirmations.step, 2),
+        isNull(confirmations.usedAt),
+        gt(confirmations.expiresAt, now),
+      ),
+    )
+    .limit(1);
+  return open !== undefined;
+}
+
 export async function previewOrder(ctx: Ctx, user: User, input: PreviewInput = {}) {
   await rememberLimits(ctx, user, previewInput.parse(input));
   return ctx.db.transaction(async (tx) => {
     const full = await lockCart(tx, user.id);
     refuseIf(cartProblems(user, full, ctx.now)[0]);
-    const confirmation = await issueConfirmation(tx, user, fingerprint(user, full), 1, ctx.now);
+    const cartHash = fingerprint(user, full);
+    // Previewing again, for example to answer a question, does not lose the first yes.
+    const step = (await firstYesGiven(tx, user, cartHash, ctx.now)) ? 2 : 1;
+    const confirmation = await issueConfirmation(tx, user, cartHash, step, ctx.now);
     const { problems: _none, ...cart } = describeCart(user, full, ctx.now);
     return {
       ...confirmation,
       ...cart,
       delivery_address: user.address,
-      needs_second_confirmation: secondConfirmationReason(user, cart.total) !== null,
+      needs_second_confirmation: step === 1 && secondConfirmationReason(user, cart.total) !== null,
     };
   });
 }

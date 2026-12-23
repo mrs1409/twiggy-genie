@@ -10,6 +10,7 @@ import {
 } from "ai";
 import { turns, type ToolCallLog, type User } from "@/db/schema";
 import type { Ctx } from "@/domain/context";
+import { foodOnOffer } from "@/domain/catalog";
 import { listOrders } from "@/domain/orders";
 import { approvedConfirmation } from "./confirm";
 import { loadHistory, saveMessage } from "./history";
@@ -37,13 +38,18 @@ export async function runTurn(ctx: Ctx, user: User, token: string, text: string)
   const result = streamText({
     model: getModel(),
     providerOptions: modelOptions,
-    instructions: systemPrompt(user, ctx.now, latestOrder),
+    instructions: systemPrompt(user, ctx.now, await foodOnOffer(ctx, user), latestOrder),
     messages: await convertToModelMessages([...history, message], { tools, ignoreIncompleteToolCalls: true }),
     tools,
     maxOutputTokens: 2000,
     timeout: { totalMs: 90_000 },
     stopWhen: isStepCount(MAX_STEPS),
-    prepareStep: ({ stepNumber }) => (stepNumber === MAX_STEPS - 1 ? { toolChoice: "none" } : {}),
+    prepareStep: ({ stepNumber }) => {
+      if (stepNumber === MAX_STEPS - 1) return { toolChoice: "none" };
+      // A refused order is always followed by a preview, so the user's next yes counts.
+      if (needsPreview(toolCalls)) return { toolChoice: { type: "tool", toolName: "preview_order" } };
+      return {};
+    },
     onStepEnd: ({ usage }) => {
       used.steps += 1;
       used.inputTokens += usage.inputTokens ?? 0;
@@ -64,7 +70,7 @@ export async function runTurn(ctx: Ctx, user: User, token: string, text: string)
     // Runs once, also after an error, so what the tools did is always on record.
     onEnd: async ({ responseMessage }) => {
       const parts = responseMessage.parts.map(withoutProviderData);
-      if (parts.length > 0) await saveMessage({ ...ctx, now: new Date() }, user, { role: "assistant", parts });
+      if (parts.length > 0) await saveMessage(ctx, user, { role: "assistant", parts });
       const latencyMs = Date.now() - started;
       await ctx.db
         .insert(turns)
@@ -79,6 +85,11 @@ export async function runTurn(ctx: Ctx, user: User, token: string, text: string)
     consumeSseStream: ({ stream: copy }) => waitUntil(consumeStream({ stream: copy })),
   });
 }
+
+const needsPreview = (calls: ToolCallLog[]) => {
+  const last = calls.at(-1);
+  return last?.name === "place_order" && !last.ok && !calls.some((c) => c.name === "preview_order" && c.ok);
+};
 
 // OpenAI's own ids are of no use later, because we ask it not to store anything.
 function withoutProviderData(part: UIMessage["parts"][number]) {

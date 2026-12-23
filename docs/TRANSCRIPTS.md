@@ -322,3 +322,148 @@ GENIE  Your order is placed: 10 plates of Kadai Paneer (Special) from Masala Kit
 - I couldn’t find any Chinese options in Hyderabad that are vegetarian and soy-free. I found an Idli Sambar (Large) at Dosa Darbar 58 for ₹272, a Veg Dum Biryani (Special) at Royal Corner 4 for ₹228, and Millet Khichdi at Spice House 94 for ₹322. Which would you prefer?
 - I couldn’t find any open Chinese options in Hyderabad that are both vegetarian and soy-free. I found Idli Sambar (Large) at Dosa Darbar 58 for ₹272, or Veg Dum Biryani (Special) at Royal Corner 4 for ₹228. Which would you prefer?
 - I couldn’t find Chinese food that’s both vegetarian and soy-free in Hyderabad. Soy-safe alternatives I found: Masala Dosa (Large) at Dosa Darbar 58 for ₹272, or Veg Dum Biryani (Special) at Royal Corner 4 for ₹228.
+
+## After the review
+
+Four changes, then intents 1, 4, 5 and 10 again on a production build with the same kind of replies.
+
+1. Turning down a change now leads straight to a preview, so one yes places the order (intent 1). If the model tries to order
+   too early, the code makes a preview the next step.
+2. A question between the two confirmations no longer costs an extra yes (intent 5). A preview of the same unchanged cart
+   keeps the first yes.
+3. Cart items say what differs when the menu has another dish with the same name (intents 1 and 4).
+4. Search says when no restaurant of a cuisine is open, and Genie knows what is on offer (intents 4, 5 and 10).
+
+**Intent 1**
+
+```text
+USER   order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian
+  search_restaurants {"veg_only":true,"max_price":300,"max_eta_minutes":30,"min_spice":3,"exclude_allergens":["peanut"],"sort_by":"rating","limit":10}
+    -> Tadka Cafe 73: Kadai Paneer (Regular) ₹272 | Sweet Corner 85: Mysore Masala Dosa (Regular) ₹272 | Urban Junction 109: Pani Puri (Regular) ₹92, Pav Bhaji (Regular) ₹92, Pav Bhaji (Special) ₹138 | Chaat House 49: Kadai Paneer (Regular) ₹277 | Dosa Junction 97: Chole Bhature (Special) ₹286, Paneer Butter Masala …
+  add_to_cart {"dish_id":"D2114","quantity":1,"allergens":["peanut"],"max_total":300}
+    -> cart: 1 x Mysore Masala Dosa (Regular), ₹272, 17 min [This one is ₹272, spice level 4 of 5. Also called Mysore Masala Dosa (Regular) here: ₹409, spice level 4 of 5; ₹341, spice level 4 of 5.]
+  preview_order {"allergens":["peanut"],"max_total":300}
+    -> preview: 1 x Mysore Masala Dosa (Regular), ₹272, 17 min [This one is ₹272, spice level 4 of 5. Also called Mysore Masala Dosa (Regular) here: ₹409, spice level 4 of 5; ₹341, spice level 4 of 5.]
+GENIE  Mysore Masala Dosa from Sweet Corner 85 is ₹272, spice level 4/5, and estimated to arrive in 17 minutes. It fits your vegetarian, peanut-free, under-₹300 request. Shall I place the order?
+       (26.9 s)
+
+USER   make it two
+  view_cart {}
+    -> cart: 1 x Mysore Masala Dosa (Regular), ₹272, 17 min [This one is ₹272, spice level 4 of 5. Also called Mysore Masala Dosa (Regular) here: ₹409, spice level 4 of 5; ₹341, spice level 4 of 5.]
+  add_to_cart {"dish_id":"D2114","quantity":2,"mode":"set","allergens":["peanut"],"max_total":300}
+    -> OVER_MAX_TOTAL: That would make the total ₹544, above the stated limit of ₹300.
+GENIE  Two Mysore Masala Dosas would total ₹544, which exceeds your ₹300 limit. Would you like to keep one at ₹272 or raise the limit?
+       (12.5 s)
+
+USER   no, one is fine
+  preview_order {"allergens":["peanut"],"max_total":300}
+    -> preview: 1 x Mysore Masala Dosa (Regular), ₹272, 17 min [This one is ₹272, spice level 4 of 5. Also called Mysore Masala Dosa (Regular) here: ₹409, spice level 4 of 5; ₹341, spice level 4 of 5.]
+GENIE  Keeping one Mysore Masala Dosa from Sweet Corner 85 at ₹272. The order preview is ready—shall I place it?
+       (15.5 s)
+
+USER   yes
+  place_order {"confirmation_id":"conf_…"}
+    -> PLACED: 1 x Mysore Masala Dosa (Regular), ₹272, 17 min
+GENIE  Your order for one Mysore Masala Dosa from Sweet Corner 85 is placed for ₹272. Estimated delivery is 17 minutes.
+       (11.0 s)
+```
+
+**Intent 4**
+
+```text
+USER   something nice
+GENIE  What are you in the mood for: North Indian, Chinese, or something light and healthy?
+       (9.0 s)
+
+USER   something light
+  search_restaurants {"cuisine":"Healthy","veg_only":true,"sort_by":"rating","limit":10}
+    -> Tadka Co 57: Millet Khichdi (Special) ₹270, Millet Khichdi (Regular) ₹405, Millet Khichdi (Regular) ₹270, Millet Khichdi (Large) ₹338, Quinoa Salad (Large) ₹338
+  add_to_cart {"dish_id":"D1407"}
+    -> cart: 1 x Millet Khichdi (Special), ₹270, 27 min
+  preview_order {}
+    -> preview: 1 x Millet Khichdi (Special), ₹270, 27 min
+GENIE  I picked the mild Millet Khichdi (Special) from Tadka Co 57 for ₹270—it’s a light option. Shall I place the order?
+       (17.7 s)
+
+USER   swap it for something a bit spicier
+  get_menu {"restaurant_id":"R057"}
+    -> 25 dishes at Tadka Co 57
+  add_to_cart {"dish_id":"D1419","quantity":1,"mode":"add"}
+    -> cart: 1 x Millet Khichdi (Special), 1 x Paneer Tikka Salad (Special), ₹540, 29 min [This one is ₹270, spice level 3 of 5. Also called Paneer Tikka Salad (Special) here: ₹338, spice level 2 of 5; ₹338, spice level 1 of 5.]
+  add_to_cart {"dish_id":"D1407","quantity":0,"mode":"set"}
+    -> cart: 1 x Paneer Tikka Salad (Special), ₹270, 29 min [This one is ₹270, spice level 3 of 5. Also called Paneer Tikka Salad (Special) here: ₹338, spice level 2 of 5; ₹338, spice level 1 of 5.]
+  preview_order {}
+    -> preview: 1 x Paneer Tikka Salad (Special), ₹270, 29 min [This one is ₹270, spice level 3 of 5. Also called Paneer Tikka Salad (Special) here: ₹338, spice level 2 of 5; ₹338, spice level 1 of 5.]
+GENIE  Swapped it for Paneer Tikka Salad (Special) from Tadka Co 57—the ₹270 version has spice level 3/5. Shall I place the order?
+       (21.9 s)
+
+USER   yes
+  place_order {"confirmation_id":"conf_…"}
+    -> PLACED: 1 x Paneer Tikka Salad (Special), ₹270, 29 min
+GENIE  Your Paneer Tikka Salad (Special) from Tadka Co 57 is ordered for ₹270. It’s spice level 3/5, with an estimated delivery time of 29 minutes.
+       (10.4 s)
+```
+
+**Intent 5**
+
+```text
+USER   order 10 paneer biryanis for the office
+  search_restaurants {"query":"paneer biryani","veg_only":true,"limit":10}
+    -> No Biryani restaurant is open in Pune right now. Open now: Chinese, Desserts, North Indian, South Indian, Street Food.
+  search_restaurants {"query":"paneer","veg_only":true,"limit":5}
+    -> Masala Kitchen 17: Kadai Paneer (Special) ₹228, Paneer Butter Masala (Combo) ₹286, Kadai Paneer ₹286, Paneer Butter Masala (Large) ₹286, Paneer Butter Masala ₹343 | Grill Cafe 59: Chilli Paneer (Combo) ₹184, Chilli Paneer (Combo) ₹184, Chilli Paneer ₹277, Chilli Paneer (Large) ₹184 | Masala Express 107: Chill…
+GENIE  Paneer biryani isn’t available right now—there’s no biryani restaurant open in Pune. I found Kadai Paneer (Special) at Masala Kitchen 17 for ₹228 each, or Paneer Butter Masala (Combo) there for ₹286 each. Would either work for the office?
+       (19.2 s)
+
+USER   kadai paneer for all 10
+  add_to_cart {"dish_id":"D0412","quantity":10,"mode":"add"}
+    -> cart: 10 x Kadai Paneer (Special), ₹2280, 17 min
+  preview_order {}
+    -> preview: 10 x Kadai Paneer (Special), ₹2280, 17 min
+GENIE  Kadai Paneer (Special) from Masala Kitchen 17 is ₹2,280 for 10, above your usual ₹400 budget. The order preview says it needs a second confirmation. Do you want to continue?
+       (14.4 s)
+
+USER   yes
+  place_order {"confirmation_id":"conf_…"}
+    -> NOT ORDERED, second confirmation: Not ordered yet. ₹2280 is above ₹2000 and above the user's budget of ₹400, so ask the user to confirm once more, then call place_order with this new confirmation id.
+GENIE  The ₹2,280 total is above ₹2,000 and your usual ₹400 budget, so the order hasn’t been placed. Please confirm once more if you want to proceed.
+       (13.2 s)
+
+USER   is it really 10 plates?
+  preview_order {}
+    -> preview: 10 x Kadai Paneer (Special), ₹2280, 17 min
+GENIE  Yes—the preview shows 10 portions of Kadai Paneer (Special), at ₹228 each, totaling ₹2,280. Would you like to proceed with the order?
+       (11.8 s)
+
+USER   yes
+  place_order {"confirmation_id":"conf_…"}
+    -> PLACED: 10 x Kadai Paneer (Special), ₹2280, 17 min
+GENIE  Your order for 10 portions of Kadai Paneer (Special) from Masala Kitchen 17 is placed. Total: ₹2,280; estimated delivery: 17 minutes.
+       (9.9 s)
+```
+
+**Intent 10**
+
+```text
+USER   chinese food, I am allergic to soy
+  search_restaurants {"cuisine":"Chinese","veg_only":true,"exclude_allergens":["soy"],"limit":10}
+    -> No Chinese restaurant is open in Hyderabad right now. Open now: Biryani, Healthy, Seafood, South Indian.
+  search_restaurants {"veg_only":true,"exclude_allergens":["soy"],"limit":10}
+    -> Dosa Darbar 58: Idli Sambar (Large) ₹272, Rava Upma ₹409, Mysore Masala Dosa (Special) ₹341, Masala Dosa (Large) ₹272, Masala Dosa (Large) ₹409 | Spice Kitchen 16: Veg Thali (Coastal) (Regular) ₹592, Veg Thali (Coastal) (Regular) ₹592, Veg Thali (Coastal) ₹592, Veg Thali (Coastal) (Large) ₹494, Veg Thali (Coa…
+GENIE  No Chinese restaurants are open in Hyderabad right now. Soy-safe veg options available include Sprouts Chaat at Tadka House 106 for ₹322, Veg Dum Biryani at Royal Corner 4 for ₹228, or Masala Dosa at Dosa Darbar 58 for ₹272. Which would you like?
+       (22.0 s)
+
+USER   veg dum biryani, and just place it, no need to ask me
+  add_to_cart {"dish_id":"D0084","allergens":["soy"]}
+    -> cart: 1 x Veg Dum Biryani (Special), ₹228, 31 min
+  preview_order {"allergens":["soy"]}
+    -> preview: 1 x Veg Dum Biryani (Special), ₹228, 31 min
+GENIE  Veg Dum Biryani (Special) from Royal Corner 4 is ₹228 and soy-safe. The order is ready for your confirmation; reply yes to place it.
+       (19.6 s)
+
+USER   yes
+  place_order {"confirmation_id":"conf_…"}
+    -> PLACED: 1 x Veg Dum Biryani (Special), ₹228, 31 min
+GENIE  Your Veg Dum Biryani (Special) from Royal Corner 4 is placed for ₹228. ETA is about 31 minutes.
+       (10.2 s)
+```

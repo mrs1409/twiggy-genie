@@ -238,6 +238,61 @@ describe("above Rs 2,000", () => {
   });
 });
 
+describe("previewing again after the first yes", () => {
+  async function firstYes() {
+    const dish = await cartCosting(2500);
+    const first = await confirm(await previewOrder(at(), user));
+    if (first.result !== "second_confirmation_required") throw new Error("expected a second confirmation");
+    return { dish, first };
+  }
+
+  it("keeps the first yes, so one more places the order", async () => {
+    const { first } = await firstYes();
+    const again = await previewOrder(at(), user);
+    expect(again.needs_second_confirmation).toBe(false);
+    expect(again.confirmation_id).not.toBe(first.confirmation_id);
+    expect((await confirm(again)).result).toBe("placed");
+    expect(await orderCount()).toBe(1);
+    await expectRefusal(confirm(first), "CART_CHANGED"); // the other id cannot order again
+    expect(await orderCount()).toBe(1);
+  });
+
+  it("starts over if the first yes was never given", async () => {
+    await cartCosting(2500);
+    await previewOrder(at(), user);
+    const again = await previewOrder(at(), user);
+    expect(again.needs_second_confirmation).toBe(true);
+    expect((await confirm(again)).result).toBe("second_confirmation_required");
+  });
+
+  it("starts over if the cart changed", async () => {
+    const { dish } = await firstYes();
+    await addToCart(at(), user, { dish_id: dish.id });
+    const again = await previewOrder(at(), user);
+    expect(again.needs_second_confirmation).toBe(true);
+    expect((await confirm(again)).result).toBe("second_confirmation_required");
+    expect(await orderCount()).toBe(0);
+  });
+
+  it("starts over if the second confirmation has expired", async () => {
+    await firstYes();
+    expect((await previewOrder(at(later(599)), user)).needs_second_confirmation).toBe(false);
+    user = await makeUser(at());
+    await firstYes();
+    expect((await previewOrder(at(later(600)), user)).needs_second_confirmation).toBe(true);
+  });
+
+  it("starts over for the next order of the same dishes, and for another user", async () => {
+    const { dish, first } = await firstYes();
+    const other = await makeUser(at());
+    await addToCart(at(), other, { dish_id: dish.id });
+    expect((await previewOrder(at(), other)).needs_second_confirmation).toBe(true);
+    await confirm(first);
+    await addToCart(at(), user, { dish_id: dish.id });
+    expect((await previewOrder(at(), user)).needs_second_confirmation).toBe(true);
+  });
+});
+
 describe("track and cancel", () => {
   it("moves through the stages", async () => {
     const { order_id } = await placed();

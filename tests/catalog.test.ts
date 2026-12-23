@@ -3,7 +3,7 @@ import restaurantData from "../data/restaurants.json";
 import type { Db } from "@/db/client";
 import type { User } from "@/db/schema";
 import { addToCart, viewCart } from "@/domain/cart";
-import { getMenu, searchRestaurants } from "@/domain/catalog";
+import { foodOnOffer, getMenu, searchRestaurants } from "@/domain/catalog";
 import { createUser, issueToken, userFromToken } from "@/domain/users";
 import { expectRefusal, findDish, later, LUNCH, makeUser, testDb } from "./helpers";
 
@@ -105,6 +105,32 @@ describe("search", () => {
     }
   });
 
+  it.each([
+    [{ cuisine: "Chinese" }, "Hyderabad", "Chinese"],
+    [{ cuisine: "chinese", veg_only: true, exclude_allergens: ["soy"] }, "Hyderabad", "chinese"],
+    [{ query: "chinese food" }, "Hyderabad", "Chinese"],
+    [{ query: "paneer biryani" }, "Pune", "Biryani"],
+    [{ query: "dessert" }, "Mumbai", "Desserts"],
+    [{ cuisine: "Italian" }, "Pune", "Italian"],
+  ])("for %j says that no such restaurant is open in %s, and what is", async (input, city, cuisine) => {
+    const { restaurants, note } = await searchRestaurants(at(), await makeUser(at(), { city }), input);
+    expect(restaurants).toEqual([]);
+    expect(note).toMatch(new RegExp(`^No ${cuisine} restaurant is open in ${city} right now\\. Open now: .*Street Food|^No ${cuisine} restaurant is open in ${city} right now\\. Open now: .*South Indian`));
+    expect(note!.split("Open now:")[1].toLowerCase()).not.toContain(cuisine.toLowerCase());
+  });
+
+  it("does not blame the cuisine when it is open but unsafe for the user", async () => {
+    const user = await makeUser(at(), { city: "Pune", allergens: ["soy"] });
+    const { note } = await searchRestaurants(at(), user, { cuisine: "Chinese" });
+    expect(note).toMatch(/contain an allergen/);
+    expect(note).not.toMatch(/No Chinese restaurant/);
+  });
+
+  it("finds a cuisine written in the singular", async () => {
+    const user = await makeUser(at(), { city: "Delhi" });
+    expect((await searchRestaurants(at(), user, { cuisine: "Dessert" })).total_restaurants).toBeGreaterThan(0);
+  });
+
   it("says when the whole city is closed", async () => {
     const user = await makeUser(at());
     const result = await searchRestaurants(at(new Date("2026-12-23T03:00:00+05:30")), user, {});
@@ -129,6 +155,22 @@ describe("search", () => {
     const result = await searchRestaurants(at(), user, { limit: 20 });
     expect(allDishes(result).filter((d) => d.allergens.includes("dairy"))).toEqual([]);
     expect(result.hidden.allergen).toBeGreaterThan(0);
+  });
+});
+
+describe("food on offer", () => {
+  it("lists only what is open, sold in the city and safe for the user", async () => {
+    const user = await makeUser(at(), { city: "Pune", diet: "veg", allergens: ["soy"] });
+    const offer = await foodOnOffer(at(), user);
+    expect([...offer.keys()]).toEqual(["Desserts", "North Indian", "South Indian", "Street Food"]);
+    expect(offer.get("Street Food")).toContain("Pav Bhaji");
+    expect(offer.get("Street Food")).not.toContain("Chicken Kathi Roll");
+    expect([...offer.values()].flat().join()).not.toMatch(/\(Large\)|\(Regular\)/);
+  });
+
+  it("is empty when everything is closed", async () => {
+    const user = await makeUser(at());
+    expect((await foodOnOffer(at(new Date("2026-12-23T03:00:00+05:30")), user)).size).toBe(0);
   });
 });
 

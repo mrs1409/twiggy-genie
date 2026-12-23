@@ -46,11 +46,35 @@ async function statedAllergens({ db }: Ctx, user: User): Promise<string[]> {
 }
 
 // "biryanis" should find "Biryani", so a trailing s is dropped from longer words.
+const wordsOf = (text: string) =>
+  text.toLowerCase().split(/\s+/).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
+const simplified = (text: string) => wordsOf(text).join(" ");
+
 function matchesQuery(query: string | undefined, d: Dish, r: Restaurant): boolean {
-  if (!query) return true;
   const text = `${d.name} ${r.name} ${r.cuisine}`.toLowerCase();
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return words.every((w) => text.includes(w.length > 3 ? w.replace(/s$/, "") : w));
+  return wordsOf(query ?? "").every((w) => text.includes(w));
+}
+
+// Every dish in the user's city, with its restaurant. About 500 rows, so we filter in
+// code with the same rule functions the cart uses, rather than writing them again in SQL.
+const cityDishes = ({ db }: Ctx, user: User) =>
+  db
+    .select({ dish: dishes, restaurant: restaurants })
+    .from(dishes)
+    .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
+    .where(eq(restaurants.city, user.city));
+
+// What this user can order right now: cuisine -> kinds of dish, without the sizes
+// "(Large)" and so on. Genie gets this list, so that it only suggests food we sell.
+export async function foodOnOffer(ctx: Ctx, user: User): Promise<Map<string, string[]>> {
+  const avoid = await statedAllergens(ctx, user);
+  const offer = new Map<string, Set<string>>();
+  for (const { dish, restaurant } of await cityDishes(ctx, user)) {
+    if (!isOpenNow(restaurant, ctx.now) || dishProblem(user, avoid, dish)) continue;
+    const kinds = offer.get(restaurant.cuisine) ?? new Set();
+    offer.set(restaurant.cuisine, kinds.add(dish.name.replace(/( \((Regular|Large|Combo|Special)\))+$/, "")));
+  }
+  return new Map([...offer].sort().map(([cuisine, kinds]) => [cuisine, [...kinds].sort()]));
 }
 
 export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput) {
@@ -59,13 +83,7 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
   await rememberLimits(ctx, user, { allergens: filters.exclude_allergens });
   const avoid = await statedAllergens(ctx, user);
 
-  // One city is about 500 dishes, so we filter here with the same rule functions
-  // the cart uses, rather than writing the rules a second time in SQL.
-  const rows = await ctx.db
-    .select({ dish: dishes, restaurant: restaurants })
-    .from(dishes)
-    .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
-    .where(eq(restaurants.city, user.city));
+  const rows = await cityDishes(ctx, user);
 
   // Matching dishes we leave out, counted so the caller can say why.
   const hidden = { allergen: 0, diet: 0, closed: 0 };
@@ -75,7 +93,7 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
     const item = describeDish(dish, restaurant, user);
     const matches =
       matchesQuery(filters.query, dish, restaurant) &&
-      (!filters.cuisine || restaurant.cuisine.toLowerCase() === filters.cuisine.trim().toLowerCase()) &&
+      (!filters.cuisine || simplified(restaurant.cuisine) === simplified(filters.cuisine)) &&
       (!filters.veg_only || dish.vegType === "veg") &&
       dish.price <= (filters.max_price ?? Infinity) &&
       restaurant.rating >= (filters.min_rating ?? 0) &&
@@ -112,7 +130,11 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
       : byDish(a.dishes[0], b.dishes[0]),
   );
 
-  const anyOpen = rows.some((row) => isOpenNow(row.restaurant, ctx.now));
+  const openCuisines = [...new Set(rows.filter((r) => isOpenNow(r.restaurant, ctx.now)).map((r) => r.restaurant.cuisine))].sort();
+  const allCuisines = await ctx.db.selectDistinct({ name: restaurants.cuisine }).from(restaurants);
+  // The cuisine asked for, either in its own field or as part of the query.
+  const cuisine =
+    filters.cuisine?.trim() || allCuisines.find((c) => simplified(filters.query ?? "").includes(simplified(c.name)))?.name;
   return {
     restaurants: results.slice(0, filters.limit).map((e) => ({
       ...describeRestaurant(e.restaurant, user, ctx.now),
@@ -121,18 +143,27 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
     })),
     total_restaurants: results.length,
     hidden,
-    note: results.length > 0 ? null : emptyNote(user.city, anyOpen, hidden),
+    note: results.length > 0 ? null : emptyNote(user.city, openCuisines, cuisine, hidden),
   };
 }
 
-function emptyNote(city: string, anyOpen: boolean, hidden: Record<"allergen" | "diet" | "closed", number>) {
-  if (!anyOpen) return `Every restaurant in ${city} is closed right now. Most open at 10:00 IST.`;
+function emptyNote(
+  city: string,
+  openCuisines: string[],
+  cuisine: string | undefined,
+  hidden: Record<"allergen" | "diet" | "closed", number>,
+) {
+  if (openCuisines.length === 0) return `Every restaurant in ${city} is closed right now. Most open at 10:00 IST.`;
+  const open = `Open now: ${openCuisines.join(", ")}.`;
+  if (cuisine && !openCuisines.some((c) => simplified(c) === simplified(cuisine))) {
+    return `No ${cuisine} restaurant is open in ${city} right now. ${open}`;
+  }
   const reasons = [
     hidden.allergen && `${hidden.allergen} contain an allergen the user avoids`,
     hidden.diet && `${hidden.diet} do not fit the user's diet`,
     hidden.closed && `${hidden.closed} are at restaurants that are closed now`,
   ].filter(Boolean);
-  if (reasons.length === 0) return `Nothing in ${city} matches these filters. Try a different dish or looser filters.`;
+  if (reasons.length === 0) return `Nothing in ${city} matches these filters. Try a different dish or looser filters. ${open}`;
   return `No dish can be ordered. Of the matching dishes, ${reasons.join(", ")}. Offer an alternative.`;
 }
 

@@ -61,6 +61,7 @@ const cartFields = {
       quantity: z.number().int(),
       unit_price: rupees,
       line_total: rupees,
+      note: z.string().nullable().describe("Set if the restaurant has other dishes with the same name: what differs. Tell the user."),
     }),
   ),
   total: rupees,
@@ -88,7 +89,7 @@ export const previewOutput = z.strictObject({
   delivery_address: z.string(),
   needs_second_confirmation: z
     .boolean()
-    .describe("place_order will ask the user once more before ordering"),
+    .describe("place_order will ask the user once more before ordering. False if they already gave the first yes for this same cart"),
 });
 
 export const orderOutput = z.strictObject({
