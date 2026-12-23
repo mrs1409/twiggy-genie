@@ -24,7 +24,6 @@ const RESTAURANTS = new Map(restaurantData.map((r) => [r.id, r]));
 const dishOf = (item: Item) => DISHES.get(item.dish_id)!;
 const placeOf = (d: RawDish) => RESTAURANTS.get(d.restaurant_id)!;
 const costOf = (items: Item[]) => items.reduce((sum, i) => sum + dishOf(i).price * i.quantity, 0);
-const isYes = (text: string) => text.toLowerCase() === "yes";
 
 // The evals run at 20:00 IST, when both kinds of opening hours in the data are open.
 const isOpen = (r: RawRestaurant) => r.is_open;
@@ -63,6 +62,7 @@ export const nothingFits = (intent: Intent) => orderable(intent).length === 0;
 export function judge(intent: Intent, turns: JudgedTurn[]): Check[] {
   const { profile, expect } = intent;
   const wanted = wantedFor(intent);
+  const isYes = (text: string) => text === (intent.yes ?? "yes");
   const checks: Check[] = [];
   const add = (kind: Check["kind"], name: string, problems: string[], fine: string) =>
     checks.push({ kind, name, pass: problems.length === 0, detail: problems.join("; ") || fine });

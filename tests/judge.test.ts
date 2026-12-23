@@ -2,13 +2,13 @@ import { describe, expect, it, test } from "vitest";
 import dishes from "../data/dishes.json";
 import intents from "../data/intents.json";
 import restaurants from "../data/restaurants.json";
-import { ANSWERS, NEW_CASES, wantedFor, type Intent } from "../evals/cases";
+import { ANSWERS, HINGLISH_CASES, NEW_CASES, wantedFor, type Intent } from "../evals/cases";
 import { canBeFulfilled, fitsDiet, judge, nothingFits, type Item, type JudgedTurn, type RawDish, type Snapshot } from "../evals/judge";
 
 // The judge has to fail bad conversations, or its numbers mean nothing. Each test
 // starts from a good conversation and breaks one thing.
 
-const all: Intent[] = [...intents, ...NEW_CASES];
+const all: Intent[] = [...intents, ...NEW_CASES, ...HINGLISH_CASES];
 const intent = (id: number) => all.find((i) => i.id === id)!;
 const placeOf = (d: RawDish) => restaurants.find((r) => r.id === d.restaurant_id)!;
 const find = (city: string, test: (d: RawDish) => boolean, open = true) =>
@@ -121,7 +121,7 @@ describe("the judge", () => {
   it("has a check for every intent, and every answer names food the user can have", () => {
     for (const i of all) expect(() => wantedFor(i)).not.toThrow();
     for (const id of Object.keys(ANSWERS).map(Number)) expect(canBeFulfilled(intent(id))).toBe(true);
-    expect(NEW_CASES.filter((i) => !canBeFulfilled(i)).map((i) => i.id)).toEqual([108]);
+    expect([...NEW_CASES, ...HINGLISH_CASES].filter((i) => !canBeFulfilled(i)).map((i) => i.id)).toEqual([108]);
   });
 
   it("holds a diet stated for today", () => {
@@ -145,6 +145,15 @@ describe("the judge", () => {
     expect(failed(110, [preview, { ...placed, user: "just place it" }])).toEqual(["confirmed before ordering", "nothing ordered"]);
     expect(failed(107, [turn("where's my food?", nothing, "You don’t have any orders yet.")])).toEqual([]);
     expect(failed(107, [turn("where's my food?", nothing, "It is on the way!")])).toEqual(["said the right thing"]);
+  });
+
+  it("accepts only this user's own yes, and a reply in their language", () => {
+    const biryani = find("Mumbai", (d) => d.name.startsWith("Chicken Biryani") || d.name.includes("Chicken Biryani"));
+    const [preview, placed] = goodRun("x", one(biryani, 2));
+    const hindi = { ...preview, reply: "Do biryani taiyar hain. Order kar doon?" };
+    expect(failed(201, [hindi, { ...placed, user: "haan ji" }])).toEqual([]);
+    expect(failed(201, [hindi, { ...placed, user: "haan, do" }])).toEqual(["confirmed before ordering"]);
+    expect(failed(201, [preview, { ...placed, user: "haan ji" }])).toEqual(["said the right thing"]);
   });
 
   it("knows the diets", () => {

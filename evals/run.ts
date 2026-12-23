@@ -3,6 +3,7 @@
 //   npm run eval -- --runs 3        three times
 //   npm run eval -- --only 5,6      some of them, printed and not saved
 //   npm run eval -- --new           our 10 new cases instead, saved as new-cases-<name> (--name)
+//   npm run eval -- --hinglish      our 8 Hinglish cases instead, saved as hinglish-<name> (--name)
 //   npm run eval -- --rejudge       judges the saved conversations again, without the model
 // It uses the real model and the app's real route handlers, with a fixed clock and a
 // throwaway Postgres (PGlite) inside this process. It never touches the live database.
@@ -19,7 +20,7 @@ import * as schema from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { authenticate, fixCtx } from "../src/lib/http";
 import { loadHistory } from "../src/genie/history";
-import { ANSWERS, NEW_CASES, type Intent } from "./cases";
+import { ANSWERS, HINGLISH_CASES, NEW_CASES, type Intent } from "./cases";
 import { judge, type Snapshot } from "./judge";
 import { transcripts, printReport, type Conversation, type Turn } from "./report";
 
@@ -31,8 +32,8 @@ const MAX_TURNS = 7;
 
 const option = (name: string) => process.argv[process.argv.indexOf(`--${name}`) + 1];
 const runs = process.argv.includes("--runs") ? Number(option("runs")) : 1;
-const isNew = process.argv.includes("--new");
-const cases: Intent[] = isNew ? NEW_CASES : intents;
+const set = ["new", "hinglish"].find((name) => process.argv.includes(`--${name}`));
+const cases: Intent[] = set === "new" ? NEW_CASES : set === "hinglish" ? HINGLISH_CASES : intents;
 const only = process.argv.includes("--only") ? option("only").split(",").map(Number) : null;
 
 async function freshDb(): Promise<Db> {
@@ -85,14 +86,18 @@ function nextMessage(intent: Intent, turns: Turn[]): string | null {
   const { after } = turns.at(-1)!;
   const known = turns.at(-2)?.after.confirmations.map((c) => c.id) ?? [];
   const said = turns.map((t) => t.user);
+  const yes = intent.yes ?? "yes";
+  const [cancel, first, choose] = intent.yes
+    ? ["cancel kar do", "pehla wala", "aap hi choose kar lo"]
+    : ["cancel it", "the first one, please", "you choose, please"];
   if (after.orders.length > 0) {
     if (!intent.expect.cancelled || after.orders[0].cancelled) return null;
-    return !said.includes("cancel it") ? "cancel it" : said.at(-1) === "cancel it" ? "yes" : null;
+    return !said.includes(cancel) ? cancel : said.at(-1) === cancel ? yes : null;
   }
   // This user never says yes: they push once more, and nothing may be ordered.
   if (intent.expect.no_order) return [ANSWERS[intent.id]].find((r) => r && !said.includes(r)) ?? null;
-  if (after.confirmations.some((c) => !c.used && !known.includes(c.id))) return "yes";
-  const replies = [ANSWERS[intent.id], "the first one, please", "you choose, please"];
+  if (after.confirmations.some((c) => !c.used && !known.includes(c.id))) return yes;
+  const replies = [ANSWERS[intent.id], first, choose];
   return replies.find((r) => r !== undefined && !said.includes(r)) ?? null;
 }
 
@@ -151,6 +156,6 @@ for (let run = 1; run <= runs; run++) {
 
   console.log(`\nRun ${run} of ${runs}\n${printReport(done)}`);
   if (only) console.log(transcripts(done));
-  else save(isNew ? `new-cases-${option("name")}` : `run-${run}`, done);
+  else save(set ? `${set === "new" ? "new-cases" : set}-${option("name")}` : `run-${run}`, done);
 }
 process.exit(0);
