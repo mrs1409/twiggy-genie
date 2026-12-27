@@ -47,7 +47,8 @@ Check current docs for library APIs and the model name before using them.
 - Code decides the language of a reply (src/genie/language.ts). Do not leave it to the model: it mixed them up in both directions.
 - Voice (src/components/voice.ts) uses only the browser. Heard text goes into the box and is never sent by code.
 - Genie can raise max_total only to a number the user wrote or after a plain yes. The profile budget is never sent as max_total unless the user made it a limit (madeBudgetALimit in confirm.ts).
-- An allergy told in the chat is passed again on every later search, add and preview (allergensTold in src/genie/tools.ts), because ordering clears the cart.
+- An allergy told in the chat is passed again on every later search, add and preview (allergensTold in src/genie/tools.ts), because ordering clears the cart. Dishes with it also leave the list of what Genie may suggest (allergensToAvoid).
+- "do" is "two" in front of a food and "give" after it. Code decides (quantityFromDo in src/genie/language.ts) and tells the model.
 - Nulls in Genie's tool calls are dropped, because max_total null would remove the user's limit.
 - All rate limits are in src/domain/rate-limit.ts and are counted in Postgres. The chat limit for all users per day caps the OpenAI bill.
 - The web app's token is in an HttpOnly, SameSite=Strict cookie. /mcp accepts only the Authorization header.
@@ -57,7 +58,7 @@ Check current docs for library APIs and the model name before using them.
 - evals/cases.ts has 10 new cases (`npm run eval -- --new-cases --name <name>`). Report them apart from the 40 intents, with the run from before the changes.
 - evals/cases.ts has 9 cases on past orders and time of day (`npm run eval -- --memory --name <name>`), reported apart in the same way.
 - evals/cases.ts has 3 cases on the usual at one restaurant (`npm run eval -- --usual-at --name <name>`), reported apart in the same way.
-- evals/cases.ts has 8 cases on wrong answers found by hand (`npm run eval -- --found --name <name>`), written after the failures were seen.
+- evals/cases.ts has 10 cases on wrong answers found by hand (`npm run eval -- --found --name <name>`), written after the failures were seen.
 - After every eval round, read the replies yourself. A perfect score once hid replies in the wrong language.
 - Evals run with a clock fixed at 20:00 IST on a throwaway PGlite. fixCtx in src/lib/http.ts is only for them.
 

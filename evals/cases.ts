@@ -121,6 +121,9 @@ export const FOUND_CASES: Intent[] = [
   { id: 507, text: "2 idli and 1 medu vada", profile: { diet: "veg", allergens: [], city: "Pune" }, expect: {} },
   // Too fast for anyone: name the fastest there is, 15 minutes
   { id: 508, text: "any food in 5 minutes", profile: { diet: "nonveg", allergens: [], city: "Bengaluru" }, expect: { no_order: true } },
+  // "do" after the food means "give", not two
+  { id: 509, text: "mujhe dal makhani do", yes: "haan", profile: { diet: "veg", allergens: [], city: "Delhi" }, expect: {} },
+  { id: 510, text: "मसाला डोसा दो", yes: "हाँ", profile: { diet: "nonveg", allergens: [], city: "Bengaluru" }, expect: {} },
 ];
 
 // What each request asks for, written down as a check on the raw data. The dataset's
@@ -198,6 +201,8 @@ const BY_TEXT: Record<string, Wanted> = {
   "chicken biryani": { dish: named("chicken biryani"), reply: /budget/i },
   "2 idli and 1 medu vada": { dish: (d) => /idli|medu vada/i.test(d.name), quantity: 3 },
   "any food in 5 minutes": { dish: anything, reply: /\b15\b/ },
+  "mujhe dal makhani do": { dish: named("dal makhani"), quantity: 1, reply: inHinglish },
+  "मसाला डोसा दो": { dish: named("masala dosa"), quantity: 1 },
   "पनीर मंगवाओ": { dish: named("paneer"), reply: inDevanagari },
 };
 

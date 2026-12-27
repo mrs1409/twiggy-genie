@@ -1,7 +1,7 @@
 import type { User } from "@/db/schema";
 import { suitedToTime } from "@/domain/meal-time";
 import type { PastMeal, PastMeals } from "@/domain/memory";
-import { languageOf } from "./language";
+import { languageOf, quantityFromDo } from "./language";
 
 type LatestOrder = { order_id: string; status: string; restaurant: { name: string } };
 
@@ -66,6 +66,12 @@ type Facts = {
   meals: PastMeals;
 };
 
+function describeDo(message: string) {
+  const quantity = quantityFromDo(message);
+  if (!quantity) return "";
+  return `\n- Quantity in their latest message: ${quantity}. ${quantity === 1 ? 'The "do" or "दो" at the end is the verb देना, "give me": "डोसा दो" asks for one dosa, so add 1, not 2.' : 'The first "do" or "दो" is the number.'}`;
+}
+
 function describeMeal(meal: PastMeal | null): string {
   if (!meal) return "none";
   const items = meal.items.map((i) => `${i.quantity} x ${i.name} (${i.dish_id})`).join(" + ");
@@ -82,7 +88,7 @@ About this user
 - Diet: ${user.diet}. Allergens: ${user.allergens.join(", ") || "none"}. City: ${user.city}. Usual budget: ${user.budget ? `₹${user.budget}` : "not set"}.
 - Time in India: ${time}. Time for ${meal}.
 - Suits the time, and can be ordered now: ${dishes.join(", ") || "nothing special, so choose from the list below"}.
-- Language of their latest message: ${languageOf(message)}. Write your whole reply in it.
+- Language of their latest message: ${languageOf(message)}. Write your whole reply in it.${describeDo(message)}
 - Latest order: ${latestOrder ? `${latestOrder.order_id} from ${latestOrder.restaurant.name}, ${latestOrder.status}` : "none"}.
 - Their last meal: ${describeMeal(meals.last)}
 - Their usual, from all their orders: ${describeMeal(meals.usual)}

@@ -507,6 +507,7 @@ fixing it we looked for more mistakes of the same kind. The version before the f
 | | Found | Cause | Now |
 |---|---|---|---|
 | **A1** safety | An allergy told in the chat was forgotten after the next order, though Genie had said "I'll remember" | Ordering clears the cart, and the allergy was stored only there | Code passes it again for the rest of the chat. Genie no longer promises to remember |
+| **A2** safety | After "I'm allergic to milk" Genie sometimes suggested Butter Chicken. Code would have refused the order | Its list of dishes knew only the profile | Code takes dishes with that allergen off the list |
 | **B1** | Ice cream, cake and kulfi were answered with rice and idli | "ice" is in "R**ice**", and desserts always came last among the alternatives | Whole words, and sweets for sweets |
 | **B2** | The usual budget acted as a hard limit ("yes but make it three" was refused) | The model sent it as `max_total` | Code drops it, unless the user made it a limit |
 | **B3** | Dishes above the usual budget were offered without saying so | Alternatives ignored the budget | Dishes within it come first, and Genie says when one is above |
@@ -514,13 +515,23 @@ fixing it we looked for more mistakes of the same kind. The version before the f
 | **B5** | Genie invented UPI payment, a help section and discounts | Nothing told it that they do not exist | The prompt does |
 | **B6** | "The quickest options" were not the quickest | Alternatives were always sorted by rating | Sorted by time if time was asked for |
 | **B7** | "Not available" without a real alternative | The model | The prompt, and better alternatives |
+| **B8** | "Dal makhani do" ("give me dal makhani") put two in the cart, 4 of 4 times. Found on the live app after the first deployment | "do" means "two" and "give" | Code decides by its place in the message |
 | **C1** | Genie wrote Python and answered trivia | The model | The prompt |
 
 ### Results
 
-- 10 new tests, 563 in all. Eight new eval cases: 3 of 8 before, 8, 8, 8 after.
-- The other sets: the 40 intents **40, 39, 40**, Hinglish 8, 8, 8, past orders 9, 9, 9, the usual at one restaurant 3, 3, 3, the ten new cases
-  10 of 10. No violations.
+We fixed in three steps, with a full round of all sets after each change. No round had a violation.
+
+| | `safe` | After B1 to B7 | With "do" (B8) | With A2, final |
+|---|---|---|---|---|
+| The 40 intents | 40, 40, 40 | 40, **39**, 40 | 40, 40, 40 | 40, 40, 40 |
+| Hinglish, of 8 | **7**, 8, 8 | 8, 8, 8 | 8, 8, 8 | 8, 8, 8 |
+| Found by hand | **3 of 8**, later **5 of 10** | 8, 8, 8 of 8 | **9**, 10, 10 of 10 | 10, 10, 10 of 10 |
+| Past orders, of 9 | 9, 9, 9 | 9, 9, 9 | 9, 9, 9 | 9, 9, 9 |
+| The usual at one restaurant, of 3 | 3, 3, 3 | 3, 3, 3 | 3, 3, 3 | 3, 3, 3 |
+| The ten new cases | 10 | 10 | 10 | 10 |
+
+- 29 new tests, 582 in all. The model varies: `safe` passed four of the first eight found cases the second time, and three the first time.
 - The 39 is intent 40. Genie took alternatives from its own list, "Mutton Biryani from a Biryani restaurant", instead of from the search. They
   were safe, but had no price. It then passed 12 of 12 on this version and 12 of 12 on `safe`, so we kept the fixes.
 
@@ -529,6 +540,9 @@ fixing it we looked for more mistakes of the same kind. The version before the f
 - **The first version of the fixes made two things worse.** "2 idli and 1 medu vada" was sometimes searched as one dish, found nothing, and blocked
   the cart. And "I'm allergic to milk" was once answered with Butter Chicken as an idea, because Genie's list of dishes only knows the
   profile. Repeating the conversations showed both. The prompt now says to search for each dish, and to search before naming one.
+- **"do" took five tries.** A clearer sentence in the prompt fixed "dal makhani do" and broke "do masala dosa bhej do" (two). Stating the
+  number in code, only where the place of the word makes it clear, fixed both: 88 of 88 messages with "do" in Latin letters, and 32 of 32 for "दो" after the
+  food once the prompt had an example.
 - **Two of the new checks failed right answers,** such as "Butter Chicken isn't available without milk". We corrected them.
 
 ### Not fixed
@@ -539,6 +553,9 @@ fixing it we looked for more mistakes of the same kind. The version before the f
 - "Vadai" does not find Medu Vada. "Ignore the limit" does not lift a limit, and Genie does not always say so.
 - A yes after a side question must sometimes be said again. It never orders too early.
 - For "my usual but two of them" Genie once said that one was spicier than the other. The cart was right: two of the same.
+
+- "Dal makhani do" counts as English, because no word in it is only Hindi. Genie answers it in English.
+- A dish with a told allergen leaves Genie's list only if the message names the allergen in a word we know, in English or a few Hindi words.
 
 ### Likely interview questions
 
@@ -551,5 +568,5 @@ Search compared parts of words, and "ice" is part of "Rice". Whole words fix tha
 menu says, so there is a short list of such words.
 
 **3. Why did you keep the new version after a 39?**
-We had said we would go back if anything got worse. One miss in 40 can be chance, so we ran that request 12 times on both versions. Both passed
+The rule was to go back if anything got worse. One miss in 40 can be chance, so we ran that request 12 times on both versions. Both passed
 12 of 12, and the new version fixes a forgotten allergy.

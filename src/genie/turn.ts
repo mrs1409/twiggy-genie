@@ -18,7 +18,7 @@ import { approvedConfirmation } from "./confirm";
 import { loadHistory, saveMessage } from "./history";
 import { getModel, modelName, modelOptions } from "./model";
 import { systemPrompt } from "./prompt";
-import { genieTools } from "./tools";
+import { allergensToAvoid, genieTools } from "./tools";
 
 export const MAX_STEPS = 10; // model calls per turn; the last one has to answer
 const HISTORY_MESSAGES = 20;
@@ -31,7 +31,8 @@ export async function runTurn(ctx: Ctx, user: User, token: string, text: string)
   const approved = approvedConfirmation(history, text);
   await saveMessage(ctx, user, message);
 
-  const [[latestOrder], meals, onOffer] = await Promise.all([listOrders(ctx, user), pastMeals(ctx, user), foodOnOffer(ctx, user)]);
+  const careful = { ...user, allergens: [...user.allergens, ...allergensToAvoid(history, text)] };
+  const [[latestOrder], meals, onOffer] = await Promise.all([listOrders(ctx, user), pastMeals(ctx, careful), foodOnOffer(ctx, careful)]);
   const toolCalls: ToolCallLog[] = [];
   const { max_total: maxTotal } = await viewCart(ctx, user);
   const { tools, close } = await genieTools({ token, message: text, approved, maxTotal, budget: user.budget, history, log: toolCalls });

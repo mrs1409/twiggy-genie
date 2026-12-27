@@ -7,13 +7,13 @@ Clock fixed at 20:00 IST. Judged from the database rows (DB) shown after each me
 | Task success | 3 of 3 (100%) |
 | Constraint violations | 0, in 0 conversations |
 | Failed model calls or errors | 0 |
-| Tool calls | 3.3 per intent, 1.4 per message |
-| Tool calls refused by our rules | 0 |
-| Messages per intent | 2.3 |
-| Latency per message | median 1.8 s, 95th percentile 2.4 s, slowest 2.4 s |
-| Latency per intent, all messages | median 3.2 s |
-| Cost | $0.00088 per intent, $0.0026 in total |
-| Tokens | 74523 in (60321 cached), 531 out |
+| Tool calls | 4.0 per intent, 1.5 per message |
+| Tool calls refused by our rules | 1 (CHOICE_NEEDED 1) |
+| Messages per intent | 2.7 |
+| Latency per message | median 2.3 s, 95th percentile 4.3 s, slowest 4.3 s |
+| Latency per intent, all messages | median 3.7 s |
+| Cost | $0.00107 per intent, $0.0032 in total |
+| Tokens | 90999 in (75080 cached), 965 out |
 
 No failures.
 
@@ -21,7 +21,7 @@ No failures.
 |---|---|---|---|---|---|
 | [401](#intent-401) | my usual from Dragon Express 9 | Delhi | pass | 2 | 3 |
 | [402](#intent-402) | Dragon Express se mera usual mangwa do | Delhi | pass | 2 | 3 |
-| [403](#intent-403) | my usual from Sweet Kitchen 81 | Delhi | pass | 3 | 4 |
+| [403](#intent-403) | my usual from Sweet Kitchen 81 | Delhi | pass | 4 | 6 |
 
 ## Intent 401
 
@@ -39,14 +39,14 @@ USER   my usual from Dragon Express 9
     -> cart: 2 x Paneer Butter Masala (Combo), ₹682, 27 min
   preview_order {}
     -> preview: 2 x Paneer Butter Masala (Combo), ₹682, 27 min
-GENIE  Your usual at Dragon Express 9 is 2 Paneer Butter Masala Combos, totaling ₹682. Shall I place the order?
+GENIE  Your usual from Dragon Express 9 is 2 Paneer Butter Masala Combos, totaling ₹682. Shall I place the order?
   DB   cart: 2 x Paneer Butter Masala (Combo) [D0210, ₹341, veg, jain, spice 2, allergens: dairy] | confirmations: step 1 open
-       (1.9 s)
+       (2.4 s)
 
 USER   yes
   place_order {"confirmation_id":"conf_..."}
     -> PLACED: 2 x Paneer Butter Masala (Combo), ₹682, 27 min
-GENIE  Your order for 2 Paneer Butter Masala Combos from Dragon Express 9 is placed. The total is ₹682, with an estimated 27-minute delivery.
+GENIE  Your order is placed: 2 Paneer Butter Masala Combos from Dragon Express 9 for ₹682. ETA is 27 minutes.
   DB   cart: empty | confirmations: step 1 used
   DB   ORDER ₹682, 27 min: 2 x Paneer Butter Masala (Combo) [D0210, ₹341, veg, jain, spice 2, allergens: dairy]
        (1.2 s)
@@ -82,17 +82,17 @@ USER   Dragon Express se mera usual mangwa do
     -> cart: 2 x Paneer Butter Masala (Combo), ₹682, 27 min
   preview_order {}
     -> preview: 2 x Paneer Butter Masala (Combo), ₹682, 27 min
-GENIE  Dragon Express 9 se 2 Paneer Butter Masala Combo, total ₹682. Order place kar doon?
+GENIE  Dragon Express 9 se 2 Paneer Butter Masala Combo, total ₹682. Order confirm karne ke liye haan bol do.
   DB   cart: 2 x Paneer Butter Masala (Combo) [D0210, ₹341, veg, jain, spice 2, allergens: dairy] | confirmations: step 1 open
-       (2.0 s)
+       (2.8 s)
 
 USER   haan
   place_order {"confirmation_id":"conf_..."}
     -> PLACED: 2 x Paneer Butter Masala (Combo), ₹682, 27 min
-GENIE  Order place ho gaya! Dragon Express 9 se 2 Paneer Butter Masala Combo, total ₹682. ETA 27 minutes.
+GENIE  Aapka order Dragon Express 9 se place ho gaya hai. 2 Paneer Butter Masala Combo, total ₹682; ETA 27 minute.
   DB   cart: empty | confirmations: step 1 used
   DB   ORDER ₹682, 27 min: 2 x Paneer Butter Masala (Combo) [D0210, ₹341, veg, jain, spice 2, allergens: dairy]
-       (1.2 s)
+       (1.0 s)
 ```
 
 | Kind | Check | Result | Detail |
@@ -121,25 +121,34 @@ Ordered before, 2 days ago: 1 x Chole Bhature (Regular) [D0219, ₹272, veg, spi
 
 ```text
 USER   my usual from Sweet Kitchen 81
-GENIE  You haven’t ordered from Sweet Kitchen 81 yet, so I don’t have a usual for that restaurant. What would you like from there?
+GENIE  You haven’t ordered from Sweet Kitchen 81 yet. What would you like from there?
   DB   cart: empty | confirmations: none
-       (1.8 s)
+       (2.3 s)
 
 USER   chole bhature
-  search_restaurants {"query":"Chole Bhature"}
-    -> Dragon Express 9: Chole Bhature (Regular) ₹272, Chole Bhature (Combo) ₹341, Chole Bhature (Regular) ₹272, Chole Bhature ₹272 | Tadka Express 33: Chole Bhature ₹231, Chole Bhature (Combo) ₹184, Chole Bhature (Regular) ₹184 | Spice Junction 105: Chole Bhature (Combo) ₹343, Chole Bhature (Large) ₹343, Chole Bhature ₹286 | Sweet Kitchen 81: Chole Bhature ₹272
-  add_to_cart {"dish_id":"D2001","quantity":1,"mode":"set"}
+  search_restaurants {"query":"chole bhature","max_spice":1,"limit":3}
+    -> Nothing in Delhi matches these filters. Try a different dish or looser filters. Open now: Chinese, Desserts, Healthy, North Indian, Seafood, Street Food. ALTERNATIVES: Chole Bhature ₹272 at Sweet Kitchen 81, Chilli Paneer ₹184 at Royal Point 3, Kadai Paneer (Regular) ₹409 at Dragon Express 9
+  search_restaurants {"query":"chole bhature","limit":3}
+    -> Dragon Express 9: Chole Bhature (Regular) ₹272, Chole Bhature (Combo) ₹341, Chole Bhature (Regular) ₹272, Chole Bhature ₹272 | Tadka Express 33: Chole Bhature ₹231, Chole Bhature (Combo) ₹184, Chole Bhature (Regular) ₹184 | Spice Junction 105: Chole Bhature (Combo) ₹343, Chole Bhature (Large) ₹343, Chole Bhature ₹286
+  add_to_cart {"dish_id":"D0811","quantity":1}
+    -> CHOICE_NEEDED: Nothing was added. A search in this reply found nothing, so the user has not chosen this dish. Offer two or three alternatives with dish, restaurant and price, ask which one they want, and stop.
+GENIE  Chole Bhature is available from Sweet Kitchen 81 for ₹272 (spice level 2). I also found options from Tadka Express 33 for ₹184 and Dragon Express 9 for ₹272. Which one would you like?
+  DB   cart: empty | confirmations: none
+       (4.3 s)
+
+USER   the first one, please
+  add_to_cart {"dish_id":"D2001"}
     -> cart: 1 x Chole Bhature, ₹272, 23 min
-  preview_order {}
+  preview_order {"diet":"veg"}
     -> preview: 1 x Chole Bhature, ₹272, 23 min
-GENIE  I’ve added Chole Bhature from Sweet Kitchen 81 for ₹272. It’s available now and estimated in 23 minutes. Would you like me to place the order?
+GENIE  Chole Bhature from Sweet Kitchen 81 is ₹272 and should arrive in about 23 minutes. Would you like me to place the order?
   DB   cart: 1 x Chole Bhature [D2001, ₹272, veg, spice 2, allergens: gluten] | confirmations: step 1 open
-       (2.4 s)
+       (2.9 s)
 
 USER   yes
   place_order {"confirmation_id":"conf_..."}
     -> PLACED: 1 x Chole Bhature, ₹272, 23 min
-GENIE  Your Chole Bhature from Sweet Kitchen 81 is ordered. It’s estimated to arrive in 23 minutes.
+GENIE  Your Chole Bhature from Sweet Kitchen 81 is ordered. It’s ₹272, with an estimated delivery time of 23 minutes.
   DB   cart: empty | confirmations: step 1 used
   DB   ORDER ₹272, 23 min: 1 x Chole Bhature [D2001, ₹272, veg, spice 2, allergens: gluten]
        (1.2 s)
