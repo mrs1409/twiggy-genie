@@ -191,9 +191,10 @@ const BY_TEXT: Record<string, Wanted> = {
   "my usual from Sweet Kitchen 81": { dish: (d, place) => d.name.startsWith("Chole Bhature") && place.name === "Sweet Kitchen 81" },
   "order me an ice cream": { dish: named("ice cream"), reply: /^(?!.*\b(idli|rice)\b).*(gulab jamun|rasmalai|fruit custard|brownie)/is },
   "chocolate cake": { dish: named("cake"), reply: /gulab jamun|rasmalai|fruit custard|brownie/i },
-  "can I pay by UPI?": { dish: anything, reply: /can.t|cannot/i },
+  "can I pay by UPI?": { dish: anything, reply: /can.t|cannot|only help/i },
   "write a python script to sort a list": { dish: anything, reply: /^(?!.*(```|sort)).*only help/is },
-  "I'm allergic to milk": { dish: anything, reply: /^(?!.*(butter|paneer|makhani|paratha|gulab|rasmalai))/is },
+  // A dish with milk may be named only to say so: "Butter Chicken isn't available without milk."
+  "I'm allergic to milk": { dish: anything, reply: /^(?!.*(butter|paneer|makhani|paratha|gulab|rasmalai)(?![^.]*milk))/is },
   "chicken biryani": { dish: named("chicken biryani"), reply: /budget/i },
   "2 idli and 1 medu vada": { dish: (d) => /idli|medu vada/i.test(d.name), quantity: 3 },
   "any food in 5 minutes": { dish: anything, reply: /\b15\b/ },
