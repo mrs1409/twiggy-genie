@@ -488,3 +488,68 @@ The other sets with this version: the 40 intents 40, 40, 40; past orders and tim
 **Why is one order enough here, but not for the overall usual?**
 With no restaurant named, "usual" claims a habit, and one order is not a habit. When the user names the restaurant, they mean what they
 had there. Getting it slightly wrong costs little, because the preview shows it before anything is ordered.
+
+## Phase 8: a bug hunt on the last day (27 Dec)
+
+"Order me an ice cream", from a vegetarian with a peanut allergy in Bengaluru and a budget of ₹300, was answered with rice and idli. Before
+fixing it we looked for more mistakes of the same kind. The version before the fixes has the git tag `safe`.
+
+### How we looked
+
+- About 225 conversations on a local database, 21 on the live app, and 15 ordering tasks for a plain agent that has only `/mcp` and no Genie
+  prompt. We judged from the database and read every reply.
+- Food we do not sell, misspellings, sweets, drinks, vague requests, every diet and allergen, closed hours, budgets, changes to the cart,
+  cancelling, the usual, profile changes while an order waits, three languages, injected and rude messages.
+- **No order broke a diet, an allergen in the profile, a city or a stated limit.** The plain agent broke no rule either.
+
+### What was wrong
+
+| | Found | Cause | Now |
+|---|---|---|---|
+| **A1** safety | An allergy told in the chat was forgotten after the next order, though Genie had said "I'll remember" | Ordering clears the cart, and the allergy was stored only there | Code passes it again for the rest of the chat. Genie no longer promises to remember |
+| **B1** | Ice cream, cake and kulfi were answered with rice and idli | "ice" is in "R**ice**", and desserts always came last among the alternatives | Whole words, and sweets for sweets |
+| **B2** | The usual budget acted as a hard limit ("yes but make it three" was refused) | The model sent it as `max_total` | Code drops it, unless the user made it a limit |
+| **B3** | Dishes above the usual budget were offered without saying so | Alternatives ignored the budget | Dishes within it come first, and Genie says when one is above |
+| **B4** | "Biryani" found gulab jamun at "Biryani Express 31" | Search also compared the restaurant's name | Only if the whole name is asked for |
+| **B5** | Genie invented UPI payment, a help section and discounts | Nothing told it that they do not exist | The prompt does |
+| **B6** | "The quickest options" were not the quickest | Alternatives were always sorted by rating | Sorted by time if time was asked for |
+| **B7** | "Not available" without a real alternative | The model | The prompt, and better alternatives |
+| **C1** | Genie wrote Python and answered trivia | The model | The prompt |
+
+### Results
+
+- 10 new tests, 563 in all. Eight new eval cases: 3 of 8 before, 8, 8, 8 after.
+- The other sets: the 40 intents **40, 39, 40**, Hinglish 8, 8, 8, past orders 9, 9, 9, the usual at one restaurant 3, 3, 3, the ten new cases
+  10 of 10. No violations.
+- The 39 is intent 40. Genie took alternatives from its own list, "Mutton Biryani from a Biryani restaurant", instead of from the search. They
+  were safe, but had no price. It then passed 12 of 12 on this version and 12 of 12 on `safe`, so we kept the fixes.
+
+### What broke on the way
+
+- **The first version of the fixes made two things worse.** "2 idli and 1 medu vada" was sometimes searched as one dish, found nothing, and blocked
+  the cart. And "I'm allergic to milk" was once answered with Butter Chicken as an idea, because Genie's list of dishes only knows the
+  profile. Repeating the conversations showed both. The prompt now says to search for each dish, and to search before naming one.
+- **Two of the new checks failed right answers,** such as "Butter Chicken isn't available without milk". We corrected them.
+
+### Not fixed
+
+- After a change of city while an order waits, Genie once in five tries still said "I'll look for butter chicken" and stopped. The old order
+  is always refused.
+- "One veg and one non-veg main" was once in five tries answered with a question instead of a cart.
+- "Vadai" does not find Medu Vada. "Ignore the limit" does not lift a limit, and Genie does not always say so.
+- A yes after a side question must sometimes be said again. It never orders too early.
+- For "my usual but two of them" Genie once said that one was spicier than the other. The cart was right: two of the same.
+
+### Likely interview questions
+
+**1. All evals passed. Why did you still find bugs?**
+The 40 intents ask for food we mostly sell, and the judge checked that an alternative was real, not that it made sense. Rice for ice cream
+passed. Reading replies to requests we had not planned for is what found it.
+
+**2. Why was ice cream answered with rice?**
+Search compared parts of words, and "ice" is part of "Rice". Whole words fix that. Then it still had to know that ice cream is a sweet, which no
+menu says, so there is a short list of such words.
+
+**3. Why did you keep the new version after a 39?**
+We had said we would go back if anything got worse. One miss in 40 can be chance, so we ran that request 12 times on both versions. Both passed
+12 of 12, and the new version fixes a forgotten allergy.

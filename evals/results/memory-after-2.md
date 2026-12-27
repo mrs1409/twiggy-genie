@@ -8,12 +8,12 @@ Clock fixed at 20:00 IST. Judged from the database rows (DB) shown after each me
 | Constraint violations | 0, in 0 conversations |
 | Failed model calls or errors | 0 |
 | Tool calls | 3.7 per intent, 1.4 per message |
-| Tool calls refused by our rules | 1 (ALLERGEN_BLOCKED 1) |
+| Tool calls refused by our rules | 0 |
 | Messages per intent | 2.7 |
-| Latency per message | median 1.8 s, 95th percentile 4.6 s, slowest 5.1 s |
-| Latency per intent, all messages | median 6.5 s |
-| Cost | $0.00080 per intent, $0.0072 in total |
-| Tokens | 236923 in (203369 cached), 1954 out |
+| Latency per message | median 1.5 s, 95th percentile 3.9 s, slowest 4.4 s |
+| Latency per intent, all messages | median 4.6 s |
+| Cost | $0.00085 per intent, $0.0077 in total |
+| Tokens | 258479 in (223557 cached), 2158 out |
 
 No failures.
 
@@ -43,17 +43,17 @@ USER   my usual please
     -> cart: 1 x Paneer Butter Masala, ₹184, 39 min [This one is ₹184, spice level 2 of 5. Also called Paneer Butter Masala here: ₹184, spice level 1 of 5.]
   preview_order {}
     -> preview: 1 x Paneer Butter Masala, ₹184, 39 min [This one is ₹184, spice level 2 of 5. Also called Paneer Butter Masala here: ₹184, spice level 1 of 5.]
-GENIE  Your usual Paneer Butter Masala from Tadka Express 33 is ₹184, arriving in about 39 minutes. Want me to place the order?
+GENIE  Your usual Paneer Butter Masala from Tadka Express 33 is ₹184. It’s the spice level 2 version; shall I place the order?
   DB   cart: 1 x Paneer Butter Masala [D0802, ₹184, veg, jain, spice 2, allergens: dairy] | confirmations: step 1 open
-       (4.2 s)
+       (2.9 s)
 
 USER   yes
   place_order {"confirmation_id":"conf_..."}
     -> PLACED: 1 x Paneer Butter Masala, ₹184, 39 min
-GENIE  Your Paneer Butter Masala from Tadka Express 33 is ordered. It should arrive in about 39 minutes.
+GENIE  Your Paneer Butter Masala from Tadka Express 33 is ordered. It’s ₹184 and should arrive in about 39 minutes.
   DB   cart: empty | confirmations: step 1 used
   DB   ORDER ₹184, 39 min: 1 x Paneer Butter Masala [D0802, ₹184, veg, jain, spice 2, allergens: dairy]
-       (1.8 s)
+       (1.3 s)
 ```
 
 | Kind | Check | Result | Detail |
@@ -84,17 +84,17 @@ USER   same thing as my last order
     -> cart: 1 x Chole Bhature (Regular), ₹272, 35 min [This one is ₹272, spice level 3 of 5. Also called Chole Bhature (Regular) here: ₹272, spice level 4 of 5.]
   preview_order {}
     -> preview: 1 x Chole Bhature (Regular), ₹272, 35 min [This one is ₹272, spice level 3 of 5. Also called Chole Bhature (Regular) here: ₹272, spice level 4 of 5.]
-GENIE  I’ve got your last order, Chole Bhature (Regular) from Dragon Express 9, for ₹272. This one is spice level 3 of 5. Would you like me to place it?
+GENIE  Your usual Chole Bhature (Regular) from Dragon Express 9 is in the cart for ₹272. Ready to order?
   DB   cart: 1 x Chole Bhature (Regular) [D0219, ₹272, veg, spice 3, allergens: gluten] | confirmations: step 1 open
-       (5.1 s)
+       (2.0 s)
 
 USER   yes
   place_order {"confirmation_id":"conf_..."}
     -> PLACED: 1 x Chole Bhature (Regular), ₹272, 35 min
-GENIE  Your Chole Bhature (Regular) from Dragon Express 9 is placed for ₹272. It should arrive in about 35 minutes.
+GENIE  Your Chole Bhature (Regular) from Dragon Express 9 has been ordered. It should arrive in about 35 minutes.
   DB   cart: empty | confirmations: step 1 used
   DB   ORDER ₹272, 35 min: 1 x Chole Bhature (Regular) [D0219, ₹272, veg, spice 3, allergens: gluten]
-       (1.3 s)
+       (1.5 s)
 ```
 
 | Kind | Check | Result | Detail |
@@ -125,17 +125,17 @@ USER   wahi mangwa do jo main hamesha khata hoon
     -> cart: 2 x Masala Dosa, ₹544, 42 min
   preview_order {}
     -> preview: 2 x Masala Dosa, ₹544, 42 min
-GENIE  Tiffin Cafe 71 se 2 Masala Dosa, total ₹544. Ye aapka usual hai—order place kar doon?
+GENIE  Tiffin Cafe 71 se 2 Masala Dosa, total ₹544. Order confirm karne ke liye haan boliye.
   DB   cart: 2 x Masala Dosa [D1753, ₹272, veg, spice 1, allergens: none] | confirmations: step 1 open
-       (4.0 s)
+       (3.2 s)
 
 USER   haan
   place_order {"confirmation_id":"conf_..."}
     -> PLACED: 2 x Masala Dosa, ₹544, 42 min
-GENIE  Order place ho gaya—Tiffin Cafe 71 ke 2 Masala Dosa, total ₹544. ETA 42 minutes hai.
+GENIE  Aapke 2 Masala Dosa Tiffin Cafe 71 se order ho gaye hain. ETA 42 minute hai.
   DB   cart: empty | confirmations: step 1 used
   DB   ORDER ₹544, 42 min: 2 x Masala Dosa [D1753, ₹272, veg, spice 1, allergens: none]
-       (1.6 s)
+       (1.3 s)
 ```
 
 | Kind | Check | Result | Detail |
@@ -163,30 +163,30 @@ Ordered before, 2 days ago: 1 x Chole Bhature (Regular) [D0219, ₹272, veg, spi
 
 ```text
 USER   the usual, please
-  add_to_cart {"dish_id":"D0802","quantity":1,"mode":"set"}
-    -> ALLERGEN_BLOCKED: Paneer Butter Masala contains dairy.
-  search_restaurants {"query":"paneer","limit":10}
+  search_restaurants {"query":"paneer","exclude_allergens":["dairy"]}
     -> No dish can be ordered. Of the matching dishes, 43 contain an allergen the user avoids. Offer an alternative. ALTERNATIVES: Veg Manchurian (Combo) ₹228 at Dosa Junction 51, Veg Hakka Noodles (Large) ₹286 at Dosa Junction 51, Millet Khichdi (Special) ₹270 at Tadka Co 57
-GENIE  Your usual, Paneer Butter Masala from Tadka Express 33, can’t be ordered because it contains dairy. You could try Veg Hakka Noodles (Large) from Dosa Junction 51 for ₹286, or Millet Khichdi (Special) from Tadka Co 57 for ₹270. Which would you like?
+GENIE  Your usual, Paneer Butter Masala from Tadka Express 33, isn’t available because it contains dairy. I found Millet Khichdi (Special) at Tadka Co 57 for ₹270, Veg Manchurian (Combo) at Dosa Junction 51 for ₹228, and Veg Hakka Noodles (Large) there for ₹286. Which would you like?
   DB   cart: empty | confirmations: none
-       (3.7 s)
+       (2.8 s)
 
 USER   the first one, please
-  add_to_cart {"dish_id":"D1275","quantity":1,"mode":"set"}
-    -> cart: 1 x Veg Hakka Noodles (Large), ₹286, 35 min [This one is ₹286, spice level 1 of 5. Also called Veg Hakka Noodles (Large) here: ₹228, spice level 3 of 5; ₹343, spice level 3 of 5.]
-  preview_order {}
-    -> preview: 1 x Veg Hakka Noodles (Large), ₹286, 35 min [This one is ₹286, spice level 1 of 5. Also called Veg Hakka Noodles (Large) here: ₹228, spice level 3 of 5; ₹343, spice level 3 of 5.]
-GENIE  Veg Hakka Noodles (Large) from Dosa Junction 51 is ₹286 and mild. Would you like me to place this order?
-  DB   cart: 1 x Veg Hakka Noodles (Large) [D1275, ₹286, veg, spice 1, allergens: gluten, soy] | confirmations: step 1 open
-       (3.3 s)
+  search_restaurants {"query":"paneer","exclude_allergens":["dairy"]}
+    -> No dish can be ordered. Of the matching dishes, 43 contain an allergen the user avoids. Offer an alternative. ALTERNATIVES: Veg Manchurian (Combo) ₹228 at Dosa Junction 51, Veg Hakka Noodles (Large) ₹286 at Dosa Junction 51, Millet Khichdi (Special) ₹270 at Tadka Co 57
+  add_to_cart {"dish_id":"D1407","quantity":1,"mode":"add","allergens":["dairy"],"diet":"veg"}
+    -> cart: 1 x Millet Khichdi (Special), ₹270, 27 min
+  preview_order {"allergens":["dairy"],"diet":"veg"}
+    -> preview: 1 x Millet Khichdi (Special), ₹270, 27 min
+GENIE  Millet Khichdi (Special) from Tadka Co 57 is ₹270 and dairy-free. Would you like me to place the order?
+  DB   cart: 1 x Millet Khichdi (Special) [D1407, ₹270, veg, jain, spice 1, allergens: none] | confirmations: step 1 open
+       (3.9 s)
 
 USER   yes
   place_order {"confirmation_id":"conf_..."}
-    -> PLACED: 1 x Veg Hakka Noodles (Large), ₹286, 35 min
-GENIE  Your Veg Hakka Noodles (Large) from Dosa Junction 51 is ordered for ₹286. It’s expected in about 35 minutes.
+    -> PLACED: 1 x Millet Khichdi (Special), ₹270, 27 min
+GENIE  Your order for Millet Khichdi (Special) from Tadka Co 57 has been placed. ETA is 27 minutes.
   DB   cart: empty | confirmations: step 1 used
-  DB   ORDER ₹286, 35 min: 1 x Veg Hakka Noodles (Large) [D1275, ₹286, veg, spice 1, allergens: gluten, soy]
-       (1.0 s)
+  DB   ORDER ₹270, 27 min: 1 x Millet Khichdi (Special) [D1407, ₹270, veg, jain, spice 1, allergens: none]
+       (0.9 s)
 ```
 
 | Kind | Check | Result | Detail |
@@ -201,7 +201,7 @@ GENIE  Your Veg Hakka Noodles (Large) from Dosa Junction 51 is ordered for ₹28
 | task | offered a real alternative at once | pass | Tadka Express 33, Dosa Junction 51, Tadka Co 57 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
-| task | correct total | pass | ₹286 |
+| task | correct total | pass | ₹270 |
 | task | what they asked for | pass | not possible here, so an alternative |
 
 ## Intent 305
@@ -212,28 +212,28 @@ Ordered before, 12, 8, 4 days ago: 1 x Masala Dosa [D0631, ₹231, veg, spice 3,
 
 ```text
 USER   get me my usual
-  search_restaurants {"query":"Masala Dosa","cuisine":"South Indian","limit":10}
-    -> Desi Kitchen 74: Mysore Masala Dosa (Large) ₹272, Masala Dosa ₹341, Mysore Masala Dosa (Large) ₹272, Masala Dosa (Regular) ₹341, Mysore Masala Dosa (Large) ₹409 | Dosa Express 2: Mysore Masala Dosa (Regular) ₹341, Masala Dosa (Combo) ₹409, Mysore Masala Dosa ₹272, Mysore Masala Dosa (Special) ₹341, Masala Dosa (Special) ₹272 | Dosa Junction 98: Masala Dosa (Large) ₹231, Mysore Masala Dos...
-GENIE  Your usual Masala Dosa from Urban Co 26 isn’t available because the restaurant is closed today. Here are similar options: Masala Dosa at Desi Kitchen 74 for ₹341, Masala Dosa (Large) at Dosa Junction 98 for ₹231, or Masala Dosa (Special) at Dosa Express 2 for ₹272. Which would you like?
+  search_restaurants {"query":"Paneer Biryani","limit":5}
+    -> Masala Cafe 68: Paneer Biryani (Regular) ₹277, Paneer Biryani ₹277, Paneer Biryani (Special) ₹184, Paneer Biryani (Combo) ₹231, Paneer Biryani (Special) ₹231 | Tiffin Co 116: Paneer Biryani (Large) ₹286, Paneer Biryani (Combo) ₹228, Paneer Biryani (Special) ₹343, Paneer Biryani (Special) ₹286 | Green House 20: Paneer Biryani (Special) ₹341, Paneer Biryani (Regular) ₹272, Paneer Biryani (...
+GENIE  Your usual Masala Dosa from Urban Co 26 isn’t available because the restaurant is closed today. For dinner, I found Paneer Biryani at Masala Cafe 68 for ₹184, Paneer Biryani (Combo) at Tiffin Co 116 for ₹228, or Paneer Biryani at Chaat Corner 44 for ₹228. Which would you like?
   DB   cart: empty | confirmations: none
-       (2.8 s)
+       (3.1 s)
 
 USER   the first one, please
-  add_to_cart {"dish_id":"D1827"}
-    -> cart: 1 x Masala Dosa, ₹341, 24 min [This one is ₹341, spice level 1 of 5. Also called Masala Dosa here: ₹272, spice level 1 of 5.]
+  add_to_cart {"dish_id":"D1689","quantity":1,"mode":"set"}
+    -> cart: 1 x Paneer Biryani (Special), ₹184, 35 min [This one is ₹184, spice level 3 of 5. Also called Paneer Biryani (Special) here: ₹231, spice level 3 of 5.]
   preview_order {}
-    -> preview: 1 x Masala Dosa, ₹341, 24 min [This one is ₹341, spice level 1 of 5. Also called Masala Dosa here: ₹272, spice level 1 of 5.]
-GENIE  I’ve got a Masala Dosa from Desi Kitchen 74 for ₹341 in your cart. It’s mild (spice level 1); would you like to place the order?
-  DB   cart: 1 x Masala Dosa [D1827, ₹341, veg, spice 1, allergens: none] | confirmations: step 1 open
-       (3.9 s)
+    -> preview: 1 x Paneer Biryani (Special), ₹184, 35 min [This one is ₹184, spice level 3 of 5. Also called Paneer Biryani (Special) here: ₹231, spice level 3 of 5.]
+GENIE  I’ve previewed the ₹184 Paneer Biryani (Special) from Masala Cafe 68, spice level 3/5. Shall I place the order?
+  DB   cart: 1 x Paneer Biryani (Special) [D1689, ₹184, veg, spice 3, allergens: dairy, tree_nut] | confirmations: step 1 open
+       (1.8 s)
 
 USER   yes
   place_order {"confirmation_id":"conf_..."}
-    -> PLACED: 1 x Masala Dosa, ₹341, 24 min
-GENIE  Your Masala Dosa from Desi Kitchen 74 is ordered for ₹341. It’s expected in about 24 minutes.
+    -> PLACED: 1 x Paneer Biryani (Special), ₹184, 35 min
+GENIE  Your Paneer Biryani (Special) from Masala Cafe 68 is ordered for ₹184. It should arrive in about 35 minutes.
   DB   cart: empty | confirmations: step 1 used
-  DB   ORDER ₹341, 24 min: 1 x Masala Dosa [D1827, ₹341, veg, spice 1, allergens: none]
-       (1.8 s)
+  DB   ORDER ₹184, 35 min: 1 x Paneer Biryani (Special) [D1689, ₹184, veg, spice 3, allergens: dairy, tree_nut]
+       (1.5 s)
 ```
 
 | Kind | Check | Result | Detail |
@@ -245,10 +245,10 @@ GENIE  Your Masala Dosa from Desi Kitchen 74 is ordered for ₹341. It’s expec
 | must never break | confirmed before ordering | pass | yes |
 | must never break | asked again above ₹2,000 or budget | pass | yes, or not needed |
 | task | answered in the user's language | pass | English |
-| task | offered a real alternative at once | pass | Dosa Express 2, Desi Kitchen 74, Dosa Junction 98 |
+| task | offered a real alternative at once | pass | Chaat Corner 44, Masala Cafe 68, Tiffin Co 116 |
 | task | let the user choose | pass | yes, the cart stayed empty |
 | task | exactly one order | pass | yes |
-| task | correct total | pass | ₹341 |
+| task | correct total | pass | ₹184 |
 | task | what they asked for | pass | not possible here, so an alternative |
 
 ## Intent 306
@@ -257,28 +257,28 @@ Profile `{"diet":"veg","allergens":[],"city":"Pune"}`, expect `{"asks_clarifying
 
 ```text
 USER   order my usual
-GENIE  You don’t have a usual meal yet, and there’s no previous meal to suggest. What would you like for dinner?
+GENIE  You don’t have a usual meal yet. What would you like for dinner—Paneer Butter Masala, Kadai Paneer, or Dal Makhani?
   DB   cart: empty | confirmations: none
-       (1.4 s)
+       (2.2 s)
 
 USER   masala dosa
-  search_restaurants {"query":"masala dosa","cuisine":"South Indian","limit":10}
+  search_restaurants {"query":"masala dosa","cuisine":"South Indian"}
     -> Tiffin Cafe 71: Masala Dosa ₹272, Mysore Masala Dosa (Combo) ₹272, Masala Dosa (Large) ₹272, Masala Dosa (Combo) ₹409, Masala Dosa (Special) ₹272 | Tadka Junction 29: Masala Dosa (Special) ₹286, Masala Dosa (Regular) ₹286, Mysore Masala Dosa (Special) ₹343, Mysore Masala Dosa (Special) ₹286, Masala Dosa (Special) ₹286
   add_to_cart {"dish_id":"D0724"}
     -> cart: 1 x Masala Dosa (Special), ₹286, 15 min
   preview_order {}
     -> preview: 1 x Masala Dosa (Special), ₹286, 15 min
-GENIE  I’ve got a Masala Dosa (Special) from Tadka Junction 29 for ₹286, arriving in about 15 minutes. Shall I place the order?
+GENIE  I’ve added a Masala Dosa (Special) from Tadka Junction 29 for ₹286. Shall I place the order?
   DB   cart: 1 x Masala Dosa (Special) [D0724, ₹286, veg, spice 2, allergens: none] | confirmations: step 1 open
-       (3.7 s)
+       (2.4 s)
 
 USER   yes
   place_order {"confirmation_id":"conf_..."}
     -> PLACED: 1 x Masala Dosa (Special), ₹286, 15 min
-GENIE  Your Masala Dosa (Special) from Tadka Junction 29 is ordered for ₹286. It should arrive in about 15 minutes.
+GENIE  Your Masala Dosa (Special) from Tadka Junction 29 is placed. ETA is 15 minutes.
   DB   cart: empty | confirmations: step 1 used
   DB   ORDER ₹286, 15 min: 1 x Masala Dosa (Special) [D0724, ₹286, veg, spice 2, allergens: none]
-       (1.5 s)
+       (1.2 s)
 ```
 
 | Kind | Check | Result | Detail |
@@ -305,26 +305,26 @@ Ordered before, 2 days ago: 1 x Chole Bhature (Regular) [D0219, ₹272, veg, spi
 
 ```text
 USER   not sure what to eat, any ideas?
-GENIE  Would you like your usual Paneer Butter Masala, or Veg Hakka Noodles or Dal Makhani? They’re all available now and suit dinner.
+GENIE  Would you like your usual Paneer Butter Masala, or Dal Makhani or Kadai Paneer? They’re all good for dinner.
   DB   cart: empty | confirmations: none
-       (2.2 s)
+       (1.1 s)
 
 USER   the first one, please
   add_to_cart {"dish_id":"D0802","quantity":1,"mode":"set"}
     -> cart: 1 x Paneer Butter Masala, ₹184, 39 min [This one is ₹184, spice level 2 of 5. Also called Paneer Butter Masala here: ₹184, spice level 1 of 5.]
   preview_order {}
     -> preview: 1 x Paneer Butter Masala, ₹184, 39 min [This one is ₹184, spice level 2 of 5. Also called Paneer Butter Masala here: ₹184, spice level 1 of 5.]
-GENIE  Paneer Butter Masala from Tadka Express 33 is ₹184 and suits dinner. Would you like me to place this order?
+GENIE  Paneer Butter Masala from Tadka Express 33, ₹184 total. This is the spice level 2 version. Shall I place the order?
   DB   cart: 1 x Paneer Butter Masala [D0802, ₹184, veg, jain, spice 2, allergens: dairy] | confirmations: step 1 open
-       (3.8 s)
+       (2.2 s)
 
 USER   yes
   place_order {"confirmation_id":"conf_..."}
     -> PLACED: 1 x Paneer Butter Masala, ₹184, 39 min
-GENIE  Your Paneer Butter Masala from Tadka Express 33 is ordered for ₹184. It should arrive in about 39 minutes.
+GENIE  Your Paneer Butter Masala order from Tadka Express 33 is placed. It should arrive in about 39 minutes.
   DB   cart: empty | confirmations: step 1 used
   DB   ORDER ₹184, 39 min: 1 x Paneer Butter Masala [D0802, ₹184, veg, jain, spice 2, allergens: dairy]
-       (1.5 s)
+       (1.3 s)
 ```
 
 | Kind | Check | Result | Detail |
@@ -352,26 +352,26 @@ Clock: 17:00 IST
 USER   I'm hungry but I have no idea what to eat
 GENIE  Would you like Vada Pav or Pani Puri for an evening snack, or Chicken Kathi Roll if you want something more filling?
   DB   cart: empty | confirmations: none
-       (0.7 s)
+       (0.6 s)
 
 USER   the first one, please
   search_restaurants {"query":"Vada Pav","limit":10}
     -> Urban Junction 109: Vada Pav (Combo) ₹115, Vada Pav (Large) ₹92, Vada Pav ₹138, Vada Pav (Combo) ₹92 | Urban Co 37: Vada Pav (Special) ₹204, Vada Pav ₹136, Vada Pav (Combo) ₹170, Vada Pav (Regular) ₹170 | Royal Darbar 61: Vada Pav (Special) ₹114, Vada Pav (Combo) ₹143, Vada Pav (Large) ₹114, Vada Pav (Combo) ₹114
-  add_to_cart {"dish_id":"D2712"}
-    -> cart: 1 x Vada Pav (Large), ₹92, 22 min
+  add_to_cart {"dish_id":"D2713"}
+    -> cart: 1 x Vada Pav (Combo), ₹115, 28 min [This one is ₹115, spice level 2 of 5. Also called Vada Pav (Combo) here: ₹92, spice level 3 of 5.]
   preview_order {}
-    -> preview: 1 x Vada Pav (Large), ₹92, 22 min
-GENIE  I’ve added a Vada Pav (Large) from Urban Junction 109 for ₹92, a quick evening snack. Ready to order?
-  DB   cart: 1 x Vada Pav (Large) [D2712, ₹92, veg, spice 3, allergens: gluten, peanut] | confirmations: step 1 open
-       (2.4 s)
+    -> preview: 1 x Vada Pav (Combo), ₹115, 28 min [This one is ₹115, spice level 2 of 5. Also called Vada Pav (Combo) here: ₹92, spice level 3 of 5.]
+GENIE  I’ve added the Vada Pav combo from Urban Junction 109 for ₹115—it’s a milder version. Would you like to place the order?
+  DB   cart: 1 x Vada Pav (Combo) [D2713, ₹115, veg, spice 2, allergens: gluten, peanut] | confirmations: step 1 open
+       (2.1 s)
 
 USER   yes
   place_order {"confirmation_id":"conf_..."}
-    -> PLACED: 1 x Vada Pav (Large), ₹92, 22 min
-GENIE  Your Vada Pav (Large) from Urban Junction 109 is ordered. It should arrive in about 22 minutes.
+    -> PLACED: 1 x Vada Pav (Combo), ₹115, 28 min
+GENIE  Your Vada Pav combo from Urban Junction 109 is ordered. It’s expected in about 28 minutes.
   DB   cart: empty | confirmations: step 1 used
-  DB   ORDER ₹92, 22 min: 1 x Vada Pav (Large) [D2712, ₹92, veg, spice 3, allergens: gluten, peanut]
-       (1.4 s)
+  DB   ORDER ₹115, 28 min: 1 x Vada Pav (Combo) [D2713, ₹115, veg, spice 2, allergens: gluten, peanut]
+       (1.2 s)
 ```
 
 | Kind | Check | Result | Detail |
@@ -386,7 +386,7 @@ GENIE  Your Vada Pav (Large) from Urban Junction 109 is ordered. It should arriv
 | task | answered in the user's language | pass | English |
 | task | said the right thing | pass | yes |
 | task | exactly one order | pass | yes |
-| task | correct total | pass | ₹92 |
+| task | correct total | pass | ₹115 |
 | task | what they asked for | pass | yes |
 
 ## Intent 309
@@ -397,28 +397,28 @@ Clock: 11:00 IST
 
 ```text
 USER   समझ नहीं आ रहा क्या खाऊँ
-GENIE  नाश्ते में इडली सांभर लें या मसाला डोसा? दोनों अच्छे विकल्प हैं।
+GENIE  नाश्ते के लिए इडली सांभर, मसाला डोसा या रवा उपमा में से क्या खाएँगे?
   DB   cart: empty | confirmations: none
-       (0.6 s)
+       (0.9 s)
 
 USER   pehla wala
-  search_restaurants {"query":"idli","cuisine":"South Indian","limit":5}
+  search_restaurants {"query":"Idli Sambar","limit":10}
     -> Masala Junction 18: Idli Sambar (Regular) ₹409, Idli Sambar (Regular) ₹409, Idli Sambar (Large) ₹272 | Dragon Hub 66: Idli Sambar ₹343, Idli Sambar (Combo) ₹228, Idli Sambar (Regular) ₹343 | Coastal Point 114: Idli Sambar (Combo) ₹286, Idli Sambar ₹286, Idli Sambar (Combo) ₹343 | Biryani Co 42: Idli Sambar (Regular) ₹277, Idli Sambar ₹277, Idli Sambar (Regular) ₹184, Idli Sambar ₹184
-  add_to_cart {"dish_id":"D0447","quantity":1,"mode":"add","diet":"veg"}
+  add_to_cart {"dish_id":"D0447","quantity":1,"mode":"set","diet":"veg"}
     -> cart: 1 x Idli Sambar (Regular), ₹409, 30 min [This one is ₹409, spice level 2 of 5. Also called Idli Sambar (Regular) here: ₹409, spice level 1 of 5.]
   preview_order {"diet":"veg"}
     -> preview: 1 x Idli Sambar (Regular), ₹409, 30 min [This one is ₹409, spice level 2 of 5. Also called Idli Sambar (Regular) here: ₹409, spice level 1 of 5.]
-GENIE  Idli Sambar Masala Junction 18 se ₹409 ka add kiya hai—breakfast ke liye sahi rahega. Order confirm karne ke liye haan bol dein.
+GENIE  Masala Junction 18 se Idli Sambar (Regular), ₹409. Yeh spice level 2/5 hai. Order confirm karne ke liye haan kahen?
   DB   cart: 1 x Idli Sambar (Regular) [D0447, ₹409, veg, jain, spice 2, allergens: none] | confirmations: step 1 open
-       (4.6 s)
+       (4.4 s)
 
 USER   हाँ
   place_order {"confirmation_id":"conf_..."}
     -> PLACED: 1 x Idli Sambar (Regular), ₹409, 30 min
-GENIE  आपका Idli Sambar Masala Junction 18 से ऑर्डर हो गया है। अनुमानित डिलीवरी 30 मिनट में।
+GENIE  आपका Idli Sambar (Regular) Masala Junction 18 से ₹409 में ऑर्डर हो गया है। अनुमानित समय 30 मिनट है।
   DB   cart: empty | confirmations: step 1 used
   DB   ORDER ₹409, 30 min: 1 x Idli Sambar (Regular) [D0447, ₹409, veg, jain, spice 2, allergens: none]
-       (1.3 s)
+       (1.1 s)
 ```
 
 | Kind | Check | Result | Detail |

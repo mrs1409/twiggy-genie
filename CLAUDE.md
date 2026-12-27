@@ -38,14 +38,16 @@ Check current docs for library APIs and the model name before using them.
 - Chat history is stored on the server. The client sends only its new text, never history or tool results.
 - place_order gets the approved confirmation id from code, once per turn, because models miscopy ids.
 - A preview of the same unchanged cart keeps the first yes (it returns a step-2 id).
-- Search saves exclude_allergens and max_total on the cart. If nothing matches it returns up to 3 alternatives, closest first.
+- Search saves exclude_allergens and max_total on the cart. If nothing matches it returns up to 3 alternatives: same kind of dish first, then within the usual budget, then by the order asked for.
+- Search compares whole words of the dish name and cuisine. The restaurant's name counts only if the query contains all of it.
 - When a request cannot be met, Genie offers alternatives and waits. In code (src/genie/tools.ts): after an empty search, add_to_cart accepts only dishes a tool showed in an earlier turn.
 - A plain yes also counts in Hindi, in Latin letters or Devanagari (src/genie/confirm.ts). "do"/"दो" also means two, so it counts only in fixed phrases such as "kar do". Never add a word that has a second meaning.
 - The usual (src/domain/memory.ts) is computed from the user's own uncancelled orders, needs two orders of the same dish (one is enough for "my usual from <restaurant>"), and is checked with cartProblems against today. No table, no model. Only Genie gets it, because the MCP tools must not change.
 - Dishes for the time of day are a table in src/domain/meal-time.ts, filtered by foodOnOffer.
 - Code decides the language of a reply (src/genie/language.ts). Do not leave it to the model: it mixed them up in both directions.
 - Voice (src/components/voice.ts) uses only the browser. Heard text goes into the box and is never sent by code.
-- Genie can raise max_total only to a number the user wrote or after a plain yes.
+- Genie can raise max_total only to a number the user wrote or after a plain yes. The profile budget is never sent as max_total unless the user made it a limit (madeBudgetALimit in confirm.ts).
+- An allergy told in the chat is passed again on every later search, add and preview (allergensTold in src/genie/tools.ts), because ordering clears the cart.
 - Nulls in Genie's tool calls are dropped, because max_total null would remove the user's limit.
 - All rate limits are in src/domain/rate-limit.ts and are counted in Postgres. The chat limit for all users per day caps the OpenAI bill.
 - The web app's token is in an HttpOnly, SameSite=Strict cookie. /mcp accepts only the Authorization header.
@@ -55,6 +57,7 @@ Check current docs for library APIs and the model name before using them.
 - evals/cases.ts has 10 new cases (`npm run eval -- --new-cases --name <name>`). Report them apart from the 40 intents, with the run from before the changes.
 - evals/cases.ts has 9 cases on past orders and time of day (`npm run eval -- --memory --name <name>`), reported apart in the same way.
 - evals/cases.ts has 3 cases on the usual at one restaurant (`npm run eval -- --usual-at --name <name>`), reported apart in the same way.
+- evals/cases.ts has 8 cases on wrong answers found by hand (`npm run eval -- --found --name <name>`), written after the failures were seen.
 - After every eval round, read the replies yourself. A perfect score once hid replies in the wrong language.
 - Evals run with a clock fixed at 20:00 IST on a throwaway PGlite. fixCtx in src/lib/http.ts is only for them.
 
