@@ -535,6 +535,21 @@ We fixed in three steps, with a full round of all sets after each change. No rou
 - The 39 is intent 40. Genie took alternatives from its own list, "Mutton Biryani from a Biryani restaurant", instead of from the search. They
   were safe, but had no price. It then passed 12 of 12 on this version and 12 of 12 on `safe`, so we kept the fixes.
 
+### On the live app, after the last deployment
+
+- The 21 conversations from the hunt again, plus 8 on told allergies and "do": all answered as they should be, checked in the cart and the orders.
+  `npm run check:mcp` passes all 18 checks.
+- The 65 local conversations on allergies, Hindi and profile changes were run once more on the final code. The other 160 last ran before "do" and A2,
+  which change nothing for messages without an allergy or a "do".
+
+### Not tested
+
+- Voice with a real microphone, and other browsers than the one in our tools.
+- Sign-up and login by hand on the live site in this round. Claude Desktop and Cursor as MCP clients.
+- Many users at once, and what happens when OpenAI is slow or down for long.
+- Other Indian languages. Genie answered one Tamil message in Tamil, but its "yes" words are English and Hindi only.
+- The live app between 23:00 and 10:00, when most restaurants are closed. Closed hours were tested locally with a set clock.
+
 ### What broke on the way
 
 - **The first version of the fixes made two things worse.** "2 idli and 1 medu vada" was sometimes searched as one dish, found nothing, and blocked
