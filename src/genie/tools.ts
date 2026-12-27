@@ -2,6 +2,7 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import type { ToolSet, UIMessage } from "ai";
 import * as mcpRoute from "@/app/mcp/route";
 import type { ToolCallLog } from "@/db/schema";
+import { normaliseAllergens, type Allergen } from "@/domain/food-rules";
 import { madeBudgetALimit, mayRaiseLimit } from "./confirm";
 
 // Genie is an ordinary MCP client of our own /mcp endpoint, with the user's token.
@@ -41,11 +42,13 @@ type McpResult = { isError?: boolean; structuredContent?: unknown };
 const textsOf = (history: UIMessage[]) =>
   history.filter((m) => m.role === "user").flatMap((m) => m.parts.map((p) => (p.type === "text" ? p.text : "")));
 
+const ALLERGY = /allerg|intoleran|coeliac|celiac|एलर्ज/i;
+
 // The server forgets what was stated for an order once it is placed. An allergy does not
 // end there, so if the user told us of one in this chat, every allergen that Genie passed
 // since is passed again.
 function allergensTold(history: UIMessage[]): string[] {
-  if (!textsOf(history).some((text) => /allerg|intoleran|coeliac|celiac|एलर्ज/i.test(text))) return [];
+  if (!textsOf(history).some((text) => ALLERGY.test(text))) return [];
   return history.flatMap((m) =>
     m.parts.flatMap((p) => {
       if (p.type !== "dynamic-tool" || p.state !== "output-available" || (p.output as McpResult).isError) return [];
@@ -54,6 +57,22 @@ function allergensTold(history: UIMessage[]): string[] {
     }),
   );
 }
+
+const HINDI_ALLERGENS: Record<string, string> = { doodh: "milk", दूध: "milk", paneer: "milk", moongfali: "peanut", मूंगफली: "peanut", anda: "egg", अंडा: "egg", अंडे: "egg" };
+
+// The same, plus what the latest message names, for the list of dishes that Genie may
+// suggest. It knew only the profile: after "I'm allergic to milk" Genie offered Butter Chicken.
+export function allergensToAvoid(history: UIMessage[], message: string): Allergen[] {
+  const named = ALLERGY.test(message) ? message.toLowerCase().split(/[^\p{L}\p{M}]+/u).map((word) => HINDI_ALLERGENS[word] ?? word) : [];
+  return [...allergensTold(history), ...named].flatMap((name) => {
+    try {
+      return normaliseAllergens([name]);
+    } catch {
+      return []; // an ordinary word, not an allergen
+    }
+  });
+}
+
 const ALLERGEN_FIELD: Record<string, string> = {
   search_restaurants: "exclude_allergens",
   add_to_cart: "allergens",

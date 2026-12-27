@@ -306,6 +306,22 @@ describe("the conversation", () => {
     expect(last.content[0].text).toMatch(/^ALLERGEN_BLOCKED/);
   });
 
+  it("leaves dishes with an allergen named in the chat out of what Genie may suggest", async () => {
+    const offer = (model: ReturnType<typeof script>) => (model.doStreamCalls[0].prompt[0].content as string).split("by cuisine.")[1];
+    const user = await newUser();
+    expect(offer(await scripted(user, "hi"))).toContain("Butter Chicken");
+    for (const text of ["I'm allergic to milk", "mujhe doodh se allergy hai", "मुझे दूध से एलर्जी है"]) {
+      const list = offer(await scripted(await newUser(), text));
+      expect(list).not.toContain("Butter Chicken");
+      expect(list).toContain("Kung Pao Chicken");
+    }
+    async function scripted(who: TestUser, text: string) {
+      const model = script("What would you like?");
+      await say(who, text);
+      return model;
+    }
+  });
+
   it("does not let the model raise a stated limit by itself", async () => {
     const user = await newUser();
     const dish = await findDish(db(), { minPrice: 200 });

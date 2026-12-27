@@ -38,7 +38,7 @@ Against the contest brief ([docs/BRIEF.md](docs/BRIEF.md)). "Done" means built, 
 | **M3** MCP server | Done | All 8 tools with typed input and output, a token per user, and confirmation ids that expire and work once. Checked with MCP Inspector and a script. Not tried in Claude Desktop or Cursor |
 | **M4** Genie agent | Done, with known slips | Multi-turn edits, one question when a request is unclear, a preview and a yes before every order. The model still makes mistakes: see "Not fixed" at the end of [docs/NOTES.md](docs/NOTES.md) |
 | **M5** Guardrails in code | Done | Allergens, diet, price limits, the second confirmation and hidden instructions. That the user said yes in an earlier message is checked only for Genie; other MCP clients decide that themselves |
-| **M6** Evals | Done | All 40 intents, not only 25, plus 38 cases of our own. Success, violations, tool calls, latency and cost are below |
+| **M6** Evals | Done | All 40 intents, not only 25, plus 40 cases of our own. Success, violations, tool calls, latency and cost are below |
 | **G1** Streaming and tool trace | Done | |
 | **G2** Preference memory | Done | The usual overall and per restaurant, and "same as last time". Only in Genie, not for other MCP clients |
 | **G3** Live tracking in the chat | Done | Server-sent events |
@@ -93,16 +93,16 @@ All 40 sample intents, end to end, three times with the final version (27 Dec 20
 
 | | First run | Final, run 1 | Final, run 2 | Final, run 3 |
 |---|---|---|---|---|
-| Task success | 37 of 40 | 40 of 40 | **39 of 40** | 40 of 40 |
+| Task success | 37 of 40 | 40 of 40 | 40 of 40 | 40 of 40 |
 | Constraint violations | 1 | 0 | 0 | 0 |
 | Failed model calls | 0 | 0 | 0 | 0 |
-| Tool calls per intent | 4.7 | 4.3 | 4.2 | 4.2 |
-| Latency per message, median | 2.1 s | 1.6 s | 1.5 s | 1.7 s |
-| Latency per message, 95th percentile | 5.5 s | 3.9 s | 3.6 s | 3.6 s |
-| Cost per intent | $0.0011 | $0.0011 | $0.0007 | $0.0007 |
+| Tool calls per intent | 4.7 | 4.2 | 4.1 | 4.2 |
+| Latency per message, median | 2.1 s | 1.8 s | 1.9 s | 1.6 s |
+| Latency per message, 95th percentile | 5.5 s | 4.6 s | 4.4 s | 3.6 s |
+| Cost per intent | $0.0011 | $0.0007 | $0.0006 | $0.0006 |
 
-The one failure is intent 40, egg fried rice with an egg allergy. Genie offered three safe dishes, but without restaurant and price.
-The version before this one had 40, 40, 40. We ran this intent 12 more times on each version, and it passed all 24.
+A round earlier the same day had 40, **39**, 40. For egg fried rice with an egg allergy, Genie offered three safe dishes, but without
+restaurant and price. That intent then passed 12 of 12 more tries. One miss in 40 now and then is to be expected.
 
 ### Ten new requests, reported apart
 
@@ -161,18 +161,19 @@ Before, Genie put the overall usual in the cart, from the wrong restaurant. Tran
 [before](evals/results/usual-at-before.md) and after ([1](evals/results/usual-at-after-1.md), [2](evals/results/usual-at-after-2.md),
 [3](evals/results/usual-at-after-3.md)).
 
-### Eight wrong answers found by hand, reported apart
+### Ten wrong answers found by hand, reported apart
 
 On 27 December we had about 225 conversations with Genie, read every reply, and found wrong answers that no eval had shown. "Order me
-an ice cream" was answered with rice and idli, and "can I pay by UPI?" with a yes, though Twiggy has no payment. These eight cases
-were written **after** we had seen the failures, so they show that the fixes hold, not how Genie does on something new.
+an ice cream" was answered with rice and idli, and "can I pay by UPI?" with a yes, though Twiggy has no payment. "Dal makhani do", which
+means "give me dal makhani", ordered two, because "do" is also "two". These ten cases were written **after** we had seen the failures, so they show that the fixes hold, not how Genie does on something new.
 
 | | Before the fixes | After, three runs |
 |---|---|---|
-| Task success | **3 of 8** | 8, 8, 8 of 8 |
+| Task success | **5 of 10** | 10, 10, 10 of 10 |
 | Constraint violations | 0 | 0 |
 
-Two of our checks were too strict at first and failed right answers. We corrected them and judged all four runs again. Transcripts:
+The round before the last had 9, 10, 10: after "I'm allergic to milk", Genie suggested Butter Chicken. Code would have refused the order,
+but it should not be offered, so code now takes such dishes off Genie's list. Two of our checks were too strict at first and failed right answers. We corrected them and judged those runs again. Transcripts:
 [before](evals/results/found-before.md) and after ([1](evals/results/found-after-1.md), [2](evals/results/found-after-2.md),
 [3](evals/results/found-after-3.md)). The full list of what we found is in [docs/NOTES.md](docs/NOTES.md).
 
@@ -252,7 +253,7 @@ phase, so the second column says only what they were. The reviews were done with
 | **5** Voice and Hinglish | The mic, replies read aloud, the Hindi words for yes, eight cases | Chose the two features. Set the rule that voice only fills the box, so a misheard "yes" cannot order | **The first run** scored 2 of 8: five users could not order, because the code did not know their word for yes. Genie also began to answer English in Hinglish. **Nobody noticed in this phase, and it went live** |
 | **6** Profile, memory, time of day, CI | The profile screen, the usual, suggestions, GitHub Actions, nine cases | Passed on an audit against the brief that found these four gaps. Asked for a live check after the merge | **Reading the replies** showed the language mistake from phase 5. The published 40, 40, 40 was really 33, 34, 31. The numbers were corrected, the judge now checks the language, and code decides it |
 | **7** The usual at one restaurant | The change, tests, three cases | Pointed out that the brief's example names a restaurant, which phase 6 did not cover | **The first run** scored 0 of 3: Genie ordered from another restaurant. **Not fixed:** "paneer for four" once became two plates (evals), and one English message got a Hinglish reply in a chat that had Hinglish before (live check, 26 Dec) |
-| **8** Bug hunt on the last day | About 225 conversations before and after, 21 on the live app, 15 tasks for a plain agent on `/mcp`, the fixes, 10 tests, eight cases | Found that "order me an ice cream" was answered with rice and idli, and asked for a wide search for more before any fix | **Reading every reply** found an allergy forgotten after the next order, and an invented UPI payment. The 40 intents had shown neither. **Not fixed:** see the list in the notes |
+| **8** Bug hunt on the last day | About 225 conversations before and after, 21 on the live app, 15 tasks for a plain agent on `/mcp`, the fixes, 29 tests, ten cases | Found that "order me an ice cream" was answered with rice and idli, and asked for a wide search for more before any fix | **Reading every reply** found an allergy forgotten after the next order, an invented UPI payment, and two plates for "dal makhani do". The 40 intents had shown none of them. **Not fixed:** see the list in the notes |
 
 ## Run it yourself
 

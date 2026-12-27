@@ -16,3 +16,20 @@ export function languageOf(message: string): Language {
   const words = message.toLowerCase().split(/[^a-z]+/);
   return words.some((word) => HINDI_WORDS.has(word)) ? "Hinglish" : "English";
 }
+
+// "do" and "दो" mean both "two" and "give", and the model often mixed them up. Code
+// decides the two clear cases: in front of a food it is 2 ("do dosa bhej do"), right after
+// a food, at the end, it is "give" ("dosa do" is one dosa). After a verb, a yes or a no,
+// or in English ("do you have"), it says nothing.
+const NOT_A_FOOD = /^(bhej|kar|mangwa|mangva|de|dila|भेज|कर|मंगवा|दे|haan|han|yes|nahi|nahin|no|हाँ|हां|नहीं|you|i|we|to|can|jagah|quantity)$/;
+const POLITE = /^(na|ji|please|pls|yaar|bhai|ना|जी|प्लीज़)$/;
+const isDo = (word?: string) => word === "do" || word === "दो";
+
+export function quantityFromDo(message: string): 1 | 2 | null {
+  const words = message.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  while (POLITE.test(words.at(-1) ?? "")) words.pop();
+  if (words.length < 2) return null;
+  if (isDo(words[0])) return languageOf(message) === "English" ? null : 2;
+  const otherNumber = /\d|\b(teen|char|chaar|paanch|two|three|four|five)\b|तीन|चार|पाँच|पांच/i.test(message);
+  return isDo(words.at(-1)) && !NOT_A_FOOD.test(words.at(-2)!) && words.filter(isDo).length === 1 && !otherNumber ? 1 : null;
+}

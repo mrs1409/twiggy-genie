@@ -6,7 +6,7 @@
 //   npm run eval -- --hinglish      our 8 Hinglish cases instead, saved as hinglish-<name> (--name)
 //   npm run eval -- --memory        our 9 cases on past orders and time of day (--name)
 //   npm run eval -- --usual-at      our 3 cases on the usual at one restaurant (--name)
-//   npm run eval -- --found         our 8 cases on wrong answers found by hand (--name)
+//   npm run eval -- --found         our 10 cases on wrong answers found by hand (--name)
 //   npm run eval -- --rejudge       judges the saved conversations again, without the model
 // It uses the real model and the app's real route handlers, with a fixed clock and a
 // throwaway Postgres (PGlite) inside this process. It never touches the live database.
