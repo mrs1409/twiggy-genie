@@ -475,6 +475,8 @@ The other sets with this version: the 40 intents 40, 40, 40; past orders and tim
   `max_total`, a limit the user never stated. Four plates cost ₹736, so the cart refused them, and Genie ended up offering two. The
   preview said two, and the user said yes. The budget should only ask for a second yes. It is not caused by this phase: the model
   could always do this.
+- **Not fixed: an English message got a Hinglish reply** in the live check on 26 Dec. The code had chosen English, but the model did not
+  follow it. The same chat had Hinglish messages before. The eval did not show it. The orders and the allergy refusal were right.
 
 ### Known limits
 

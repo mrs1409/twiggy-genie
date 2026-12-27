@@ -3,11 +3,16 @@
 Order food by chatting. Twiggy is a small food delivery backend, an MCP server that any AI assistant can use, and Genie, a
 web agent that orders through the same MCP tools. Built for India AI Open 2026 (AI Engineer, Build).
 
-- **Live app:** https://twiggy-genie-iota-ashen.vercel.app (sign up with an email, or use a test token below)
+- **Live app:** https://twiggy-genie-iota-ashen.vercel.app ([test logins](#test-logins))
 - **MCP endpoint:** `https://twiggy-genie-iota-ashen.vercel.app/mcp` (Streamable HTTP, bearer token)
 - **How it works and why:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
-## Get a test token
+## Test logins
+
+**Web app:** log in with `demo@example.com` / `12345678`. It is a shared account with one cart and one conversation, so you may see
+what somebody else did. For a clean start, create your own account: any email works, and none is sent.
+
+**MCP and automated tests:** get an eval token. Each call makes a new user.
 
 ```bash
 curl -X POST https://twiggy-genie-iota-ashen.vercel.app/api/eval/token \
@@ -16,10 +21,31 @@ curl -X POST https://twiggy-genie-iota-ashen.vercel.app/api/eval/token \
 ```
 
 This makes a new user with that profile and returns `{"token": "..."}`. Send it to `/mcp` as `Authorization: Bearer <token>`.
+The token is for `/mcp` and the REST API, not for the login form of the web app.
 `diet` is veg, jain, eggetarian or nonveg. `city` is Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune. `budget` is optional.
 
 To try the tools by hand, run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, and enter the endpoint and the
 token.
+
+## Feature status
+
+Against the contest brief ([docs/BRIEF.md](docs/BRIEF.md)). "Done" means built, tested and live; what is missing is in the last column.
+
+| | Status | What there is, and what is missing |
+|---|---|---|
+| **M1** Auth and profile | Done | Sign-up, login, and a profile with address, diet, allergens, city and budget. Changing a password is not built. The address is text for the rider: distances are measured from the city centre. Sign-up with an address has tests, but was not tried by hand on the live site |
+| **M2** Commerce API | Done | Search filters, menus, carts, and orders from PLACED to DELIVERED in about 6 minutes. Closed restaurants refuse orders |
+| **M3** MCP server | Done | All 8 tools with typed input and output, a token per user, and confirmation ids that expire and work once. Checked with MCP Inspector and a script. Not tried in Claude Desktop or Cursor |
+| **M4** Genie agent | Done, with known slips | Multi-turn edits, one question when a request is unclear, a preview and a yes before every order. The model still makes mistakes: see "paneer for four" in the [Hinglish results](#eight-hinglish-requests-reported-apart) |
+| **M5** Guardrails in code | Done | Allergens, diet, price limits, the second confirmation and hidden instructions. That the user said yes in an earlier message is checked only for Genie; other MCP clients decide that themselves |
+| **M6** Evals | Done | All 40 intents, not only 25, plus 30 cases of our own. Success, violations, tool calls, latency and cost are below |
+| **G1** Streaming and tool trace | Done | |
+| **G2** Preference memory | Done | The usual overall and per restaurant, and "same as last time". Only in Genie, not for other MCP clients |
+| **G3** Live tracking in the chat | Done | Server-sent events |
+| **Bonus:** voice ordering | Built, not fully checked | Speech in and out, using the browser. Tested with a stand-in for the recogniser, not yet with a real microphone |
+| **Bonus:** Hinglish | Done, with known slips | Latin letters and Devanagari, also for the yes. 7, 8 and 8 of 8 in the last three eval runs |
+| **Bonus:** time of day or weather | Partial | Suggestions for the time of day. Weather is not built |
+| **Bonus:** group orders | Not built | |
 
 ## The tools
 
@@ -190,6 +216,21 @@ and documents. The author ran the setup, passed the reviews on, and approved the
 **Where AI was wrong.** Genie's model raised a price limit without a clear yes, and miscopied a confirmation id. The first
 version of the eval judge was wrong about three intents, and a later one missed replies in the wrong language. Reading transcripts found these, and
 [docs/NOTES.md](docs/NOTES.md) lists what broke in each phase.
+
+## AI usage log
+
+From the git history and [docs/NOTES.md](docs/NOTES.md), which has the details. Claude Code wrote the code, tests and documents in every
+phase, so the second column says only what they were. The reviews were done with a Claude chat assistant, and the author passed them on.
+
+| Phase | What AI did | What the author did | What was wrong, and how it was caught |
+|---|---|---|---|
+| **1** Data, commerce API, guardrails | Schema, seed, the domain layer with all rules, REST routes, tests | Provided the brief, the first project rules and the dataset, and did the Neon login. Approved the plan with changes: edits through `add_to_cart`, a 6-minute simulator, passwords and tokens only as hashes. Approved the `fish` allergen for Fish Fry | **The review** found that an allergen said while searching was forgotten, that going over budget was only flagged, and that an old price limit stayed on an empty cart. Unit tests could not show a double order, so a **check against the real database** was added |
+| **2** Accounts, MCP server, deployment | Sign-up, login, tokens, `/mcp` with 8 typed tools, the Vercel deployment | Passed on the review of phase 1. Asked for typed outputs for all tools and a check with MCP Inspector | Requests took up to 4.4 s: **measuring** showed it, and moving the functions next to the database fixed it. There was no rate limit on login, sign-up or eval tokens. It was listed as a **known limit** and added in phase 3 |
+| **3** Genie | The agent, the order gate, chat history, limits, the web app | Passed on the rules: code, not the prompt, blocks an order without a yes, and the OpenAI key is protected by limits. Asked for transcripts of seven intents | The model tried to order on "no, one is fine": **the gate** blocked it. The **review of the transcripts** found four more problems, such as a second yes that was asked for again. 16 protections were **broken on purpose**: tests caught 14, and the other two were duplicates |
+| **4** Evals | The eval script, the judge and its tests, README and ARCHITECTURE | Asked for judging from the database and for every transcript to be saved. After the review, passed on ten new requests to run once before any change | **The evals** showed a ₹322 order after "under 150", a limit raised without a clear yes, and a miscopied confirmation id. **Reading transcripts** showed that the judge itself was wrong three times. The **ten new requests** scored 8 of 10 while the 40 tuned ones scored 40 |
+| **5** Voice and Hinglish | The mic, replies read aloud, the Hindi words for yes, eight cases | Chose the two features. Set the rule that voice only fills the box, so a misheard "yes" cannot order | **The first run** scored 2 of 8: five users could not order, because the code did not know their word for yes. Genie also began to answer English in Hinglish. **Nobody noticed in this phase, and it went live** |
+| **6** Profile, memory, time of day, CI | The profile screen, the usual, suggestions, GitHub Actions, nine cases | Passed on an audit against the brief that found these four gaps. Asked for a live check after the merge | **Reading the replies** showed the language mistake from phase 5. The published 40, 40, 40 was really 33, 34, 31. The numbers were corrected, the judge now checks the language, and code decides it |
+| **7** The usual at one restaurant | The change, tests, three cases | Pointed out that the brief's example names a restaurant, which phase 6 did not cover | **The first run** scored 0 of 3: Genie ordered from another restaurant. **Not fixed:** "paneer for four" once became two plates (evals), and one English message got a Hinglish reply in a chat that had Hinglish before (live check, 26 Dec) |
 
 ## Run it yourself
 

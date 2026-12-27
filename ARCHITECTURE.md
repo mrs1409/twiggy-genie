@@ -23,6 +23,42 @@ flowchart LR
 | `src/db` | Schema and seed |
 | `evals`, `tests`, `scripts` | Eval, tests, and checks for a deployment |
 
+## Data model
+
+Twelve tables, defined in `src/db/schema.ts`.
+
+```mermaid
+erDiagram
+  users ||--o{ api_tokens : "logs in with"
+  users ||--o| carts : has
+  users ||--o{ confirmations : gets
+  users ||--o{ orders : places
+  users ||--o{ chat_messages : writes
+  users ||--o{ turns : "is logged in"
+  restaurants ||--o{ dishes : offers
+  carts ||--o{ cart_items : contains
+  dishes ||--o{ cart_items : "is in"
+  confirmations ||--o| orders : allows
+  restaurants ||--o{ orders : receives
+  orders ||--|{ order_items : contains
+  dishes ||--o{ order_items : "is in"
+```
+
+| Tables | What they hold |
+|---|---|
+| `users`, `api_tokens` | The account with its food profile. Passwords and tokens only as hashes |
+| `restaurants`, `dishes` | The dataset, with its own ids (R001, D0001). Prices are whole rupees |
+| `carts`, `cart_items` | One cart per user, from one restaurant, plus what the user stated for this order: allergens, diet, price limit |
+| `confirmations` | One row per preview, and one for each second confirmation: the user, a hash of the cart, step 1 or 2, when it expires and when it was used |
+| `orders`, `order_items` | What was ordered. Name and price are copied, so an old order stays the same when the menu changes |
+| `chat_messages`, `turns` | Genie's conversation, and a log of tokens, time and tool calls without any text |
+| `rate_limits` | One counter per limit and user, address or email, under a hashed key |
+
+- **Everything personal belongs to one user.** Carts, confirmations, orders and messages carry a `user_id`, which comes from the token and
+  never from the request.
+- **The database backs up the code:** one cart per user, no quantity below 1, and no two orders with the same confirmation id.
+- **Some things are not stored, because they can be computed:** the order's status, the usual and the delivery time in a search.
+
 ## The main decisions
 
 **All rules live in one layer.** REST, MCP and Genie call the same functions, so a rule cannot be missing on one path. The
