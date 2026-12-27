@@ -2,7 +2,7 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import type { ToolSet, UIMessage } from "ai";
 import * as mcpRoute from "@/app/mcp/route";
 import type { ToolCallLog } from "@/db/schema";
-import { mayRaiseLimit } from "./confirm";
+import { madeBudgetALimit, mayRaiseLimit } from "./confirm";
 
 // Genie is an ordinary MCP client of our own /mcp endpoint, with the user's token.
 // The requests go straight to the route's handler instead of over the network. That
@@ -38,19 +38,45 @@ function prepareInput(name: string, input: unknown) {
 
 type McpResult = { isError?: boolean; structuredContent?: unknown };
 
+const textsOf = (history: UIMessage[]) =>
+  history.filter((m) => m.role === "user").flatMap((m) => m.parts.map((p) => (p.type === "text" ? p.text : "")));
+
+// The server forgets what was stated for an order once it is placed. An allergy does not
+// end there, so if the user told us of one in this chat, every allergen that Genie passed
+// since is passed again.
+function allergensTold(history: UIMessage[]): string[] {
+  if (!textsOf(history).some((text) => /allerg|intoleran|coeliac|celiac|एलर्ज/i.test(text))) return [];
+  return history.flatMap((m) =>
+    m.parts.flatMap((p) => {
+      if (p.type !== "dynamic-tool" || p.state !== "output-available" || (p.output as McpResult).isError) return [];
+      const input = p.input as { allergens?: string[] | null; exclude_allergens?: string[] | null };
+      return [...(input.allergens ?? []), ...(input.exclude_allergens ?? [])];
+    }),
+  );
+}
+const ALLERGEN_FIELD: Record<string, string> = {
+  search_restaurants: "exclude_allergens",
+  add_to_cart: "allergens",
+  preview_order: "allergens",
+};
+
 type Turn = {
   token: string;
   message: string; // what the user just wrote
   approved: string | null; // the confirmation id they just said yes to
   maxTotal: number | null; // the price limit on the cart
+  budget: number | null; // the usual budget in the profile
   history: UIMessage[]; // earlier turns
   log: ToolCallLog[];
 };
 
-// The 8 MCP tools, with four things added: the order gate, a guard on the user's price
-// limit, the rule that the user chooses the alternative, and a log of every call.
-export async function genieTools({ token, message, approved, maxTotal, history, log }: Turn) {
+// The 8 MCP tools, with five things added: the order gate, a guard on the user's price
+// limit, allergies told earlier in the chat, the rule that the user chooses the
+// alternative, and a log of every call.
+export async function genieTools({ token, message, approved, maxTotal, budget, history, log }: Turn) {
   const shown = dishesShown(history);
+  const told = allergensTold(history);
+  const budgetIsLimit = budget !== null && madeBudgetALimit([...textsOf(history), message], budget);
   let searchFailed = false;
 
   const client = await createMCPClient({
@@ -68,8 +94,11 @@ export async function genieTools({ token, message, approved, maxTotal, history, 
       ...tool,
       execute: async (input: unknown, options) => {
         const sent = prepareInput(name, input);
+        const field = ALLERGEN_FIELD[name];
+        if (field && told.length > 0) sent[field] = [...new Set([...((sent[field] as string[]) ?? []), ...told])];
         const newLimit = sent.max_total as number | undefined;
         if (newLimit && maxTotal && newLimit > maxTotal && !mayRaiseLimit(message, newLimit)) delete sent.max_total;
+        else if (newLimit && !maxTotal && newLimit === budget && !budgetIsLimit) delete sent.max_total;
         else if (newLimit) maxTotal = newLimit;
 
         let blocked: string | null = null;

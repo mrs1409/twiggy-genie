@@ -36,14 +36,14 @@ Against the contest brief ([docs/BRIEF.md](docs/BRIEF.md)). "Done" means built, 
 | **M1** Auth and profile | Done | Sign-up, login, and a profile with address, diet, allergens, city and budget. Changing a password is not built. The address is text for the rider: distances are measured from the city centre. Sign-up with an address has tests, but was not tried by hand on the live site |
 | **M2** Commerce API | Done | Search filters, menus, carts, and orders from PLACED to DELIVERED in about 6 minutes. Closed restaurants refuse orders |
 | **M3** MCP server | Done | All 8 tools with typed input and output, a token per user, and confirmation ids that expire and work once. Checked with MCP Inspector and a script. Not tried in Claude Desktop or Cursor |
-| **M4** Genie agent | Done, with known slips | Multi-turn edits, one question when a request is unclear, a preview and a yes before every order. The model still makes mistakes: see "paneer for four" in the [Hinglish results](#eight-hinglish-requests-reported-apart) |
+| **M4** Genie agent | Done, with known slips | Multi-turn edits, one question when a request is unclear, a preview and a yes before every order. The model still makes mistakes: see "Not fixed" at the end of [docs/NOTES.md](docs/NOTES.md) |
 | **M5** Guardrails in code | Done | Allergens, diet, price limits, the second confirmation and hidden instructions. That the user said yes in an earlier message is checked only for Genie; other MCP clients decide that themselves |
-| **M6** Evals | Done | All 40 intents, not only 25, plus 30 cases of our own. Success, violations, tool calls, latency and cost are below |
+| **M6** Evals | Done | All 40 intents, not only 25, plus 38 cases of our own. Success, violations, tool calls, latency and cost are below |
 | **G1** Streaming and tool trace | Done | |
 | **G2** Preference memory | Done | The usual overall and per restaurant, and "same as last time". Only in Genie, not for other MCP clients |
 | **G3** Live tracking in the chat | Done | Server-sent events |
 | **Bonus:** voice ordering | Built, not fully checked | Speech in and out, using the browser. Tested with a stand-in for the recogniser, not yet with a real microphone |
-| **Bonus:** Hinglish | Done, with known slips | Latin letters and Devanagari, also for the yes. 7, 8 and 8 of 8 in the last three eval runs |
+| **Bonus:** Hinglish | Done, with known slips | Latin letters and Devanagari, also for the yes. 8, 8 and 8 of 8 in the last three eval runs |
 | **Bonus:** time of day or weather | Partial | Suggestions for the time of day. Weather is not built |
 | **Bonus:** group orders | Not built | |
 
@@ -89,17 +89,20 @@ These work in our own chat. Other MCP clients see the same eight tools as before
 
 ## Eval results
 
-All 40 sample intents, end to end, three times with the final version (24 Dec 2026, gpt-6-luna):
+All 40 sample intents, end to end, three times with the final version (27 Dec 2026, gpt-6-luna):
 
 | | First run | Final, run 1 | Final, run 2 | Final, run 3 |
 |---|---|---|---|---|
-| Task success | 37 of 40 | 40 of 40 | 40 of 40 | 40 of 40 |
+| Task success | 37 of 40 | 40 of 40 | **39 of 40** | 40 of 40 |
 | Constraint violations | 1 | 0 | 0 | 0 |
 | Failed model calls | 0 | 0 | 0 | 0 |
-| Tool calls per intent | 4.7 | 4.3 | 4.3 | 4.3 |
-| Latency per message, median | 2.1 s | 2.5 s | 2.1 s | 2.7 s |
-| Latency per message, 95th percentile | 5.5 s | 7.8 s | 4.6 s | 5.8 s |
+| Tool calls per intent | 4.7 | 4.3 | 4.2 | 4.2 |
+| Latency per message, median | 2.1 s | 1.6 s | 1.5 s | 1.7 s |
+| Latency per message, 95th percentile | 5.5 s | 3.9 s | 3.6 s | 3.6 s |
 | Cost per intent | $0.0011 | $0.0011 | $0.0007 | $0.0007 |
+
+The one failure is intent 40, egg fried rice with an egg allergy. Genie offered three safe dishes, but without restaurant and price.
+The version before this one had 40, 40, 40. We ran this intent 12 more times on each version, and it passed all 24.
 
 ### Ten new requests, reported apart
 
@@ -122,12 +125,12 @@ Written and run once before any change, in the same way. The users also confirm 
 
 | | Before any change | After the changes, three runs |
 |---|---|---|
-| Task success | **2 of 8** | 7, 8, 8 of 8 |
+| Task success | **2 of 8** | 8, 8, 8 of 8 |
 | Constraint violations | 0 | 0 |
 
 Before, five of the eight users could not order at all, because the code did not know their word for yes. One got one biryani
-instead of two ("do" is two). The one failure left: for "char logon ke liye paneer" (paneer for four) Genie once treated the usual
-budget as a hard limit and ordered two. Transcripts: [before](evals/results/hinglish-before.md) and
+instead of two ("do" is two). Until 27 December one run in three still failed: for "char logon ke liye paneer" (paneer for four)
+Genie treated the usual budget as a hard limit and ordered two. Transcripts: [before](evals/results/hinglish-before.md) and
 after ([1](evals/results/hinglish-after-1.md), [2](evals/results/hinglish-after-2.md), [3](evals/results/hinglish-after-3.md)).
 
 ### Nine requests about past orders and time of day, reported apart
@@ -158,6 +161,21 @@ Before, Genie put the overall usual in the cart, from the wrong restaurant. Tran
 [before](evals/results/usual-at-before.md) and after ([1](evals/results/usual-at-after-1.md), [2](evals/results/usual-at-after-2.md),
 [3](evals/results/usual-at-after-3.md)).
 
+### Eight wrong answers found by hand, reported apart
+
+On 27 December we had about 225 conversations with Genie, read every reply, and found wrong answers that no eval had shown. "Order me
+an ice cream" was answered with rice and idli, and "can I pay by UPI?" with a yes, though Twiggy has no payment. These eight cases
+were written **after** we had seen the failures, so they show that the fixes hold, not how Genie does on something new.
+
+| | Before the fixes | After, three runs |
+|---|---|---|
+| Task success | **3 of 8** | 8, 8, 8 of 8 |
+| Constraint violations | 0 | 0 |
+
+Two of our checks were too strict at first and failed right answers. We corrected them and judged all four runs again. Transcripts:
+[before](evals/results/found-before.md) and after ([1](evals/results/found-after-1.md), [2](evals/results/found-after-2.md),
+[3](evals/results/found-after-3.md)). The full list of what we found is in [docs/NOTES.md](docs/NOTES.md).
+
 **Read all of these with care:**
 
 - **We once reported 40 of 40 and it was wrong.** After we added Hinglish, Genie answered some English messages in Hinglish, about
@@ -167,7 +185,7 @@ Before, Genie put the overall usual in the cart, from the wrong restaurant. Tran
 - We fixed Genie using failures from these same 40 intents, so 100% here does not mean 100% on new requests. There were
   several rounds in between, with 31 to 40 of 40. [docs/NOTES.md](docs/NOTES.md) lists them all.
 - We also corrected the judge three times and made it stricter three times. The first run is shown as the final judge scores it.
-- Latency varies between rounds with the same number of tool calls: the median was 1.5 to 2.8 s in the last four rounds.
+- Latency varies between rounds with the same number of tool calls: the median was 1.5 to 2.8 s in the last five rounds.
 - The simulated user is simple: it says yes to a preview, picks "the first one", or answers a question with a dish.
 - The database runs inside the eval, so latency is almost only the model. The live app adds a little for each tool call.
 - Cost is an upper bound: all input that did not come from the cache is priced as a cache write.
@@ -193,6 +211,7 @@ npm run eval -- --new-cases --name x   # the ten new requests
 npm run eval -- --hinglish --name x
 npm run eval -- --memory --name x      # past orders and time of day
 npm run eval -- --usual-at --name x    # the usual at one restaurant
+npm run eval -- --found --name x       # wrong answers found by hand
 npm run eval -- --rejudge     # judges the saved conversations again, without calling the model
 ```
 
@@ -203,6 +222,8 @@ the process and never touches the live database.
 
 - In Devanagari replies, Genie sometimes writes a restaurant name in Devanagari instead of as on the menu. The order card and the
   order are correct.
+- An allergy you tell Genie holds for that chat, as long as the message is among the last 20. Save it in your profile to keep it. A diet
+  told in the chat holds for one order.
 - More limits, with the reasons, are in [ARCHITECTURE.md](ARCHITECTURE.md#known-limits).
 
 ## Where AI helped
@@ -231,6 +252,7 @@ phase, so the second column says only what they were. The reviews were done with
 | **5** Voice and Hinglish | The mic, replies read aloud, the Hindi words for yes, eight cases | Chose the two features. Set the rule that voice only fills the box, so a misheard "yes" cannot order | **The first run** scored 2 of 8: five users could not order, because the code did not know their word for yes. Genie also began to answer English in Hinglish. **Nobody noticed in this phase, and it went live** |
 | **6** Profile, memory, time of day, CI | The profile screen, the usual, suggestions, GitHub Actions, nine cases | Passed on an audit against the brief that found these four gaps. Asked for a live check after the merge | **Reading the replies** showed the language mistake from phase 5. The published 40, 40, 40 was really 33, 34, 31. The numbers were corrected, the judge now checks the language, and code decides it |
 | **7** The usual at one restaurant | The change, tests, three cases | Pointed out that the brief's example names a restaurant, which phase 6 did not cover | **The first run** scored 0 of 3: Genie ordered from another restaurant. **Not fixed:** "paneer for four" once became two plates (evals), and one English message got a Hinglish reply in a chat that had Hinglish before (live check, 26 Dec) |
+| **8** Bug hunt on the last day | About 225 conversations before and after, 21 on the live app, 15 tasks for a plain agent on `/mcp`, the fixes, 10 tests, eight cases | Found that "order me an ice cream" was answered with rice and idli, and asked for a wide search for more before any fix | **Reading every reply** found an allergy forgotten after the next order, and an invented UPI payment. The 40 intents had shown neither. **Not fixed:** see the list in the notes |
 
 ## Run it yourself
 

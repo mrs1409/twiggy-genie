@@ -132,6 +132,9 @@ cookie. `/mcp` accepts only the Authorization header.
   need the filters in SQL.
 - The rule that the user chooses is also Genie's only. It looks at searches, not at meaning: if Genie's first search was a
   poor one, it asks a question that was not needed.
+- An allergy told in the chat is found by a few words, such as "allergic", in the last 20 messages. Genie then passes on every allergen
+  it used before. An allergy told in other words holds for one order only.
+- The words for sweets that are not on any menu, such as ice cream, are a short list in `catalog.ts`.
 - A diet stated by mistake cannot be loosened in the chat. "Start over" next to the cart clears it.
 - One conversation and one cart per user.
 - The usual and the time-of-day suggestions are only in Genie. The brief fixes the MCP tools, so other clients cannot ask for them.

@@ -50,17 +50,31 @@ async function statedLimits({ db }: Ctx, user: User): Promise<Stated & { maxTota
 }
 
 type Row = { dish: Dish; restaurant: Restaurant };
+type Item = ReturnType<typeof describeDish>;
+
+const ORDER = {
+  rating: (a: Item, b: Item) => b.rating - a.rating,
+  price: (a: Item, b: Item) => a.price - b.price,
+  eta: (a: Item, b: Item) => a.eta_minutes - b.eta_minutes,
+};
 
 // What to offer when a search finds nothing: dishes this user can order now, within
-// their limit, each of a different kind. Closest to the request first, then best rated.
-function pickAlternatives(orderable: Row[], query: string, closeCuisines: Set<string>, user: User) {
+// their limit, each of a different kind. Closest to the request first, then those within
+// the user's usual budget, then in the order asked for.
+function pickAlternatives(orderable: Row[], query: string, closeCuisines: Set<string>, user: User, order: keyof typeof ORDER) {
   const closeness = ({ dish, restaurant }: Row) => {
-    const name = dish.name.toLowerCase();
+    const name = wordsOf(dish.name);
     const sharedWords = wordsOf(query).filter((w) => name.includes(w)).length;
     if (closeCuisines.has(restaurant.cuisine)) return sharedWords + 1;
     return restaurant.cuisine === "Desserts" ? -1 : sharedWords; // a sweet does not replace a meal
   };
-  const best = [...orderable].sort((a, b) => closeness(b) - closeness(a) || b.dish.rating - a.dish.rating);
+  const overBudget = ({ dish }: Row) => Number(dish.price > (user.budget ?? Infinity));
+  const best = [...orderable].sort(
+    (a, b) =>
+      closeness(b) - closeness(a) ||
+      overBudget(a) - overBudget(b) ||
+      ORDER[order](describeDish(a.dish, a.restaurant, user), describeDish(b.dish, b.restaurant, user)),
+  );
   const firstOfKind = best.filter((row, i) => best.findIndex((other) => kindOf(other.dish) === kindOf(row.dish)) === i);
   return firstOfKind.slice(0, ALTERNATIVES).map(({ dish, restaurant }) => ({
     ...describeDish(dish, restaurant, user),
@@ -70,13 +84,22 @@ function pickAlternatives(orderable: Row[], query: string, closeCuisines: Set<st
 
 // "biryanis" should find "Biryani", so a trailing s is dropped from longer words.
 const wordsOf = (text: string) =>
-  text.toLowerCase().split(/\s+/).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
+  text.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
 const simplified = (text: string) => wordsOf(text).join(" ");
 
+// Whole words only: "ice" is not in "Rice". A restaurant's name counts only if the query
+// has all of it, with or without its number: "biryani" is not a match for the sweets of
+// "Biryani Express 31".
 function matchesQuery(query: string | undefined, d: Dish, r: Restaurant): boolean {
-  const text = `${d.name} ${r.name} ${r.cuisine}`.toLowerCase();
-  return wordsOf(query ?? "").every((w) => text.includes(w));
+  const asked = wordsOf(query ?? "");
+  const name = simplified(r.name);
+  const named = ` ${asked.join(" ")} `.includes(` ${name.replace(/ \d+$/, "")} `);
+  const words = wordsOf(`${d.name} ${r.cuisine} ${named ? r.name : ""}`);
+  return asked.every((w) => words.includes(w));
 }
+
+// Sweets people ask for that no restaurant sells. Other sweets are the closest to them.
+const SWEET = /\b(ice ?creams?|gelato|sundae|kulfi|cakes?|cupcakes?|pastry|pastries|donuts?|cookies?|pudding|halwa|kheer|jalebi|lad+oo?s?|laddus?|barfi|rasgulla|mithai)\b|^\s*sweets?\s*$/i;
 
 // Every dish in the user's city, with its restaurant. About 500 rows, so we filter in
 // code with the same rule functions the cart uses, rather than writing them again in SQL.
@@ -150,12 +173,7 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
     found.set(restaurant.id, entry);
   }
 
-  type Item = ReturnType<typeof describeDish>;
-  const byDish = {
-    rating: (a: Item, b: Item) => b.rating - a.rating,
-    price: (a: Item, b: Item) => a.price - b.price,
-    eta: (a: Item, b: Item) => a.eta_minutes - b.eta_minutes,
-  }[filters.sort_by];
+  const byDish = ORDER[filters.sort_by];
 
   const results = [...found.values()].map((e) => ({ ...e, dishes: e.dishes.sort(byDish) }));
   results.sort((a, b) =>
@@ -168,7 +186,11 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
   const allCuisines = await ctx.db.selectDistinct({ name: restaurants.cuisine }).from(restaurants);
   // The cuisine asked for, either in its own field or as part of the query.
   const cuisine =
-    filters.cuisine?.trim() || allCuisines.find((c) => simplified(filters.query ?? "").includes(simplified(c.name)))?.name;
+    filters.cuisine?.trim() ||
+    (SWEET.test(filters.query ?? "") ? "Desserts" : undefined) ||
+    allCuisines.find((c) => simplified(filters.query ?? "").includes(simplified(c.name)))?.name;
+  const known = allCuisines.find((c) => simplified(c.name) === simplified(cuisine ?? ""));
+  if (known) closeCuisines.add(known.name);
   // Everything this user can have now, whatever they searched for.
   const safe = rows.filter(
     ({ dish, restaurant }) =>
@@ -192,7 +214,9 @@ export async function searchRestaurants(ctx: Ctx, user: User, input: SearchInput
     hidden,
     note,
     // Left out when something was found: models read an empty list as "nothing is safe for you".
-    ...(nothing && { alternatives: pickAlternatives(affordable, filters.query ?? "", closeCuisines, user) }),
+    ...(nothing && {
+      alternatives: pickAlternatives(affordable, filters.query ?? "", closeCuisines, user, filters.max_eta_minutes ? "eta" : filters.sort_by),
+    }),
   };
 }
 

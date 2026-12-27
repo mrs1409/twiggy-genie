@@ -195,6 +195,49 @@ describe("search", () => {
     expect(alternatives.map((d) => d.restaurant.cuisine)).not.toContain("Desserts");
   });
 
+  it.each(["ice cream", "kulfi", "chocolate cake", "sweets"])("offers other sweets for %s, not rice", async (query) => {
+    const user = await makeUser(at(), { diet: "veg", allergens: ["peanut"], budget: 300 });
+    for (const input of [{ query }, { query, cuisine: "Desserts" }]) {
+      const { alternatives = [] } = await searchRestaurants(at(), user, input);
+      expect(alternatives.map((d) => d.restaurant.cuisine)).toEqual(["Desserts", "Desserts", "Desserts"]);
+      expect(alternatives.every((d) => d.price <= 300)).toBe(true);
+    }
+  });
+
+  it("matches whole words, so ice is not found in Rice", async () => {
+    expect((await searchRestaurants(at(), await makeUser(at()), { query: "ice" })).total_restaurants).toBe(0);
+  });
+
+  it("offers dishes within the usual budget first, but does not make it a limit", async () => {
+    const user = await makeUser(at(), { city: "Delhi", diet: "veg", budget: 200 });
+    const { alternatives = [] } = await searchRestaurants(at(), user, { query: "pizza" });
+    expect(alternatives).toHaveLength(3);
+    expect(alternatives.every((d) => d.price <= 200)).toBe(true);
+    expect((await viewCart(at(), user)).max_total).toBeNull();
+    expect((await searchRestaurants(at(), user, { query: "kadai paneer" })).total_restaurants).toBeGreaterThan(0);
+  });
+
+  it("offers the fastest dishes when nothing is fast enough", async () => {
+    const user = await makeUser(at());
+    const { alternatives = [] } = await searchRestaurants(at(), user, { max_eta_minutes: 5 });
+    const all = allDishes(await searchRestaurants(at(), user, { sort_by: "eta", limit: 20 }));
+    expect(alternatives[0].eta_minutes).toBe(Math.min(...all.map((d) => d.eta_minutes)));
+  });
+
+  it("does not take a restaurant's name for a dish", async () => {
+    // Bengaluru has no biryani, but it has a dessert shop called Biryani Express 31.
+    const user = await makeUser(at());
+    expect((await searchRestaurants(at(), user, { query: "biryani" })).total_restaurants).toBe(0);
+    for (const query of ["Biryani Express 31", "biryani express", "gulab jamun Biryani Express 31"]) {
+      const { restaurants } = await searchRestaurants(at(), user, { query });
+      expect(restaurants.map((r) => r.name)).toEqual(["Biryani Express 31"]);
+    }
+    // So the real reason is given: dosas are there, but they are not jain.
+    const jain = await searchRestaurants(at(), await makeUser(at(), { diet: "jain" }), { query: "masala dosa" });
+    expect(jain.total_restaurants).toBe(0);
+    expect(jain.note).toMatch(/do not fit the user's diet/);
+  });
+
   it("names the cheapest price when nothing fits the limit", async () => {
     const user = await makeUser(at(), { city: "Hyderabad", diet: "veg", allergens: ["tree_nut"] });
     const { note, alternatives } = await searchRestaurants(at(), user, { cuisine: "Desserts", max_total: 150 });

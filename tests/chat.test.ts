@@ -274,6 +274,38 @@ describe("the conversation", () => {
     expect((await say(user, "ok, that one")).calls.at(-1)!.output.items[0].dish_id).toBe(dish.id);
   });
 
+  it("does not let the model turn the usual budget into a limit", async () => {
+    const dish = await findDish(db(), { free: true });
+    const budget = dish.price;
+    const user = await newUser({ budget });
+    const search = { tool: "search_restaurants", input: { max_total: budget } };
+    const limited: Step = { tool: "add_to_cart", input: { dish_id: dish.id, mode: "set", max_total: budget } };
+    script(search, limited, "Shall I?");
+    expect((await say(user, "food please")).last.max_total).toBeNull();
+    script(search, limited, "Shall I?");
+    expect((await say(user, "stay within my budget")).last.max_total).toBe(budget);
+
+    const other = await newUser({ budget });
+    script(search, limited, "Shall I?");
+    expect((await say(other, `food under ${budget}`)).last.max_total).toBe(budget);
+  });
+
+  it("keeps avoiding an allergen that the user told of in an earlier order", async () => {
+    const user = await newUser();
+    const safe = await findDish(db(), { lacks: "peanut" });
+    const peanut = await findDish(db(), { contains: "peanut" });
+    script({ tool: "add_to_cart", input: { dish_id: safe.id, allergens: ["peanut"] } }, preview, "Shall I?");
+    await say(user, "I'm allergic to peanuts. Order dinner");
+    script(place, "Done");
+    expect((await say(user, "yes")).last.result).toBe("placed");
+    // The model forgets the allergy in the next order.
+    script({ tool: "search_restaurants", input: {} }, add(peanut.id), "Sorry");
+    const { calls, last } = await say(user, "something else too");
+    expect(JSON.stringify(calls[0].output.restaurants)).not.toContain('"peanut"');
+    expect(last.isError).toBe(true);
+    expect(last.content[0].text).toMatch(/^ALLERGEN_BLOCKED/);
+  });
+
   it("does not let the model raise a stated limit by itself", async () => {
     const user = await newUser();
     const dish = await findDish(db(), { minPrice: 200 });
