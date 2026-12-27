@@ -539,7 +539,7 @@ We fixed in three steps, with a full round of all sets after each change. No rou
 
 - The 21 conversations from the hunt again, plus 8 on told allergies and "do": all answered as they should be, checked in the cart and the orders.
   `npm run check:mcp` passes all 18 checks.
-- The 65 local conversations on allergies, Hindi and profile changes were run once more on the final code. The other 160 last ran before "do" and A2,
+- The 74 local conversations on allergies, Hindi and profile changes were run once more on the final code. The other 150 or so last ran before "do" and A2,
   which change nothing for messages without an allergy or a "do".
 
 ### Not tested
